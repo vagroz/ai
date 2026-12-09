@@ -18,7 +18,7 @@
 
 | Признак | Действие |
 | --- | --- |
-| `macro has not been expanded`, `Scala 2 macro cannot be used in Scala 3` | Найди определение и артефакт. При собственном макросе или любом использовании `io.estatico.newtype` остановись и сообщи точное место. Для библиотечного вызова проверь доступную Scala 3-версию или известную замену. Если решения не найдено, сообщи конкретную ошибку. |
+| `macro has not been expanded`, `Scala 2 macro cannot be used in Scala 3` | Найди определение и артефакт. При собственном макросе, любом использовании `io.estatico.newtype` или применении `zio.mock.mockable` остановись и сообщи точное место. Для библиотечного вызова проверь доступную Scala 3-версию или известную замену. Если решения не найдено, сообщи конкретную ошибку. |
 | `TASTy file ... more recent` | Найди артефакт и зависимость, которая его привела. Для промежуточного компилятора используй совместимый вариант или зафиксируй необходимость точечных правок на 3.9. Для ошибки в финальной сборке согласуй совместимую зависимость. |
 | В одном classpath одновременно `foo_2.13` и `foo_3` | Найди обе цепочки через `dependencyTree`. Выбери совместимые версии зависимостей, которые сходятся к одной линии. Исключения применяй только после проверки, кто использует удаляемый артефакт. |
 | После перехода выбрался другой implicit или instance стал неоднозначным | Сверь исходный инстанс и фактического кандидата. Предпочитай точечный import, явный аргумент или типовую аннотацию. Проверь тесты и контракты. Массовую замену `implicit` на `given` проводи отдельным шагом, если она нужна. |
@@ -26,9 +26,9 @@
 | `xs.toArray(ClassTag.Int)` и другие явные аргументы контекстных параметров | В Scala 3.9 таким вызовам может требоваться `using`. Применяй `xs.toArray(using ClassTag.Int)` по смыслу. Проход через 3.7.4 с `-source:3.7-migration -rewrite` может исправить вызовы до смены стандартной библиотеки. |
 | После переписывания `case x: A & B =>` не компилируется | В паттерне с пересечением попробуй `case x: (A & B) =>`. Оператор `&` в типе не заменяет `with` в `extends`. |
 | ZIO `.provide` требует слой для `Nothing` | Проверь ожидаемое окружение эффекта и тип, который вывел builder или endpoint. Добавь ожидаемый тип эффекта или явный аргумент типа на границе, где теряется точность. Затем проверь состав слоёв. |
-| PureConfig сообщает `No given ConfigReader` | Проверь Scala 3-модуль деривации и поддержку `derives ConfigReader` в выбранной версии. Найди отсутствующий `ConfigReader` поля и проверь чтение существующего конфига. |
-| Circe не выводит кодек или перестала раскрываться макроаннотация | Проверь поддержку конкретного API в выбранном `_3`-артефакте. Для `@JsonCodec` используй отдельное правило ниже. Для других библиотечных аннотаций проверь доступную замену при ошибке сборки. Если меняешь способ деривации, проверь имена полей, discriminator и ключи `Map` через `KeyEncoder` и `KeyDecoder` на существующих JSON-примерах. |
-| У уже используемого Futon нет Doobie, Circe, Tapir или другого инстанса | Найди точный инстанс и его прежний источник. Сохрани семантику mapping, JSON и схемы. Добавляй нужное определение точечно. Проверяй Doobie `Read`/`Write` и `Get`/`Put` по фактическому вызову. |
+| PureConfig сообщает `No given ConfigReader` | Проверь Scala 3-модуль деривации и поддержку `derives ConfigReader` в выбранной версии. Найди отсутствующий `ConfigReader` поля. Сохрани имеющийся reader или помести его в companion соответствующего типа либо в область видимости деривации. Проверь чтение существующего конфига. |
+| Circe не выводит кодек или перестала раскрываться макроаннотация | Проверь поддержку конкретного API в выбранном `_3`-артефакте. Для `@JsonCodec` используй отдельное правило ниже. Для `@derive(loggable)` и `loggable.generate` используй правило Tofu ниже. Для остальных библиотечных аннотаций проверь доступную замену при ошибке сборки. Если меняешь способ деривации, проверь имена полей, discriminator и ключи `Map` через `KeyEncoder` и `KeyDecoder` на существующих JSON-примерах. |
+| У уже используемого Futon нет Doobie, Circe, Tapir или другого инстанса | Найди точный инстанс и его прежний источник. Сохрани семантику mapping, JSON и схемы. Добавляй нужное определение точечно. Проверяй Doobie `Read`/`Write` и `Get`/`Put` по фактическому вызову. Если диагностика явно указывает на конфликт общего адаптера коллекций с деривацией кортежей `Read`, сузь адаптер до реально используемых контейнеров и проверь чтение массивов и составных строк. Для ключей `Map` проверь `KeyEncoder` и `KeyDecoder` в Circe или `Schema` ключа при использовании zio-schema. |
 | Scala 3 ругается на generated sources или scalafmt | Проверь версию генератора, входы и параметры плагина. Для исходников Scala 3 используй подходящий dialect scalafmt, а диалект для `build.sbt` и `project/` выбирай по версии sbt. Определения сборки в sbt 1.x компилируются на Scala 2.12. Проверь проектные алиасы форматирования. |
 | Второй `compile` пересобирает неизменённые исходники или строгая Java-цель вызывает сбой | Сохрани версию компилятора, JDK, команду и первую диагностику. Проверь, применимы ли к выбранному патчу известные регрессии, например [повторная компиляция Zinc](https://github.com/scala/scala3/issues/27496) и [сбой с `-release` и multi-release JAR](https://github.com/scala/scala3/issues/27486), о которых сообщили для 3.9.0. Сохрани требования проекта к JDK до решения пользователя. |
 
@@ -55,6 +55,26 @@ case class User(id: String) derives Codec.AsObject
 `Codec.AsObject` не применяет `io.circe.derivation.Configuration` автоматически. Для настроенной деривации проверь возможность `io.circe.derivation.ConfiguredCodec`, `ConfiguredEncoder` или `ConfiguredDecoder` в выбранной версии Circe. Для настроенной деривации, включая `@ConfiguredJsonCodec`, сохрани `Configuration`, преобразование имён, discriminator, defaults и структуру ADT. Подбери поддерживаемый версией Circe Scala 3 API configured derivation. Сверь исходные и полученные JSON через существующие тесты на encode и decode. При отсутствии подходящей замены или невозможности подтвердить контракт остановись и опиши блокер.
 
 [Circe Quick Start](https://circe.github.io/circe/quickstart.html) · [Circe generic-extras](https://github.com/circe/circe-generic-extras) · [Configured derivation и Configuration](https://github.com/circe/circe/issues/2136) · [Circe derivation annotations](https://github.com/circe/circe-derivation/blob/master/modules/annotations/shared/src/main/scala/io/circe/derivation/annotations/JsonCodec.scala)
+
+
+## Подготовительный переход с ZIO Mock на ScalaMock
+
+Применение `zio.mock.mockable` блокирует начало миграции. В отдельной задаче на Scala 2.13 выбери версию `org.scalamock %% scalamock-zio` со scope `Test`, доступную для текущей Scala и целевой Scala 3. Перенеси затронутые спеки на `ScalamockZIOSpec`. Подавай `mock[Service]` через `.provide(...)` и настраивай ожидания внутри тестового эффекта через `ZIO.serviceWith[Service]`.
+
+Перенеси проверки аргументов, числа вызовов, порядка и ожидаемых ошибок. Для эффектов используй `returnsZIO` и `failsZIO`. Удали старые применения `@mockable` после переноса и запусти `Test / compile` и затронутые тесты на Scala 2.13. После этого повтори аудит. Оставляй в `ZLayer` тип сервиса и получай мок под этим типом через ZIO. [Руководство ScalaMock Classic для ZIO Test](https://scalamock.org/classic/zio-test/#migration-from-zio-mock)
+
+## Tofu `Loggable`
+
+Для `@derive(loggable)` от Derevo проверь наличие Scala 3 API в выбранной версии Tofu. Если доступен extension `derived`, используй `derives Loggable` и явный импорт extension.
+
+```scala
+import tofu.logging.Loggable
+import tofu.logging.derivation.derived
+
+case class CacheLog(key: String) derives Loggable
+```
+
+В явных определениях инстансов замени `loggable.generate[T]` на `loggable.instance[T]`, если доступен `Mirror.Of[T]`. Сохрани существующее размещение инстансов и проверь, что поиск выбирает тот же инстанс. Сравни поля и вложенность структурированных логов и поведение `@masked`, `@hidden` и `@unembed`, если они используются. [Extension `derived` в Tofu](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/logging/derivation/src/main/scala-3/tofu/logging/derivation/package.scala) · [Реализация `instance`](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/logging/derivation/src/main/scala-3/tofu/logging/derivation/LoggingDerivationImpl.scala)
 
 ## For-comprehensions после better-monadic-for
 
