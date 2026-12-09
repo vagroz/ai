@@ -37,15 +37,15 @@ ThisBuild / scalaVersion := "TARGET_SCALA"
 
 - Убери `semanticdb-scalac`, Scala 2 `kind-projector`, `better-monadic-for` и относящиеся к ним `-P:`-параметры из переносимых модулей. Если SemanticDB использовался, включи его штатной настройкой sbt.
 - Замени Scala 2 compiler flags набором из [scalac-options-mapping.md](scalac-options-mapping.md), затем перенеси применимые настройки проекта по таблице условий. Удали `-Xsource:3`, `-Xsource-features:*`, `-Ymacro-annotations` и Scala 2-only `-Xlint:*`. Проверяй также параметры, добавляемые sbt-плагинами.
-- Сохрани выбранный режим Kind Projector. Для 3.3 используется `-Ykind-projector`, для 3.7.4 и 3.9.x — `-Xkind-projector`. Наличие underscore type lambdas требует суффикс `:underscores`.
+- Сохрани выбранный режим Kind Projector. В Scala 3.9.x используй `-Xkind-projector`. Наличие underscore type lambdas требует суффикс `:underscores`.
 - Для диагностического этапа можно временно снять `-Werror`. Для зависимых настроек `scalacOptions` следи за итоговым scope `Compile` и `Test`, а также за конфигурациями отдельных модулей.
 - Исходники `project/*.scala` и `*.sbt` обрабатывай по версии Scala самого sbt. На sbt 1.x build definition компилируется на Scala 2.12. Редактируй там настройки сборки, синтаксис импортов выбирай по поддерживаемому build dialect.
 
-### Выбери проход переписывания
+### Выбери способ переписывания
 
-Для автоматического переноса старого синтаксиса сначала используй 3.3.9 с `-source:3.0-migration`, затем с `-source:3.3-migration`. Подставь промежуточную версию в тот же источник `scalaVersion`. Дальнейшие проходы описаны в [pitfalls.md](pitfalls.md#маршрут-и-автоматические-переписывания). Если обязательная библиотека требует более нового TASTy, зафиксируй это и переходи на выбранный патч 3.9.x с точечными изменениями исходников.
+Сразу установи выбранный патч Scala 3.9.x и применяй согласованные флаги из [scalac-options-mapping.md](scalac-options-mapping.md). Начни компиляцию с временно снятым `-Werror`. Исправляй ошибки компиляции по таблице ниже и справочнику [pitfalls.md](pitfalls.md).
 
-Для каждого промежуточного прохода добавляй ровно одно текущее значение `-source:...-migration`. Параметр `-rewrite` включай для отдельной компиляции, когда обычные ошибки устранены. После смены прохода убери прежнее значение `-source`. Проверяй изменения всех файлов, обработанных компилятором.
+При необходимости используй миграционные флаги, поддерживаемые выбранным компилятором 3.9.x. Проверяй их наличие в справке этого компилятора и после каждого автоматического прохода проверяй diff. В итоговой конфигурации удали временные `-source:...-migration` и `-rewrite`.
 
 ### Загрузи изменённую сборку
 
@@ -134,4 +134,4 @@ sbt --client test
 4. Запусти принятые в проекте проверки форматирования, покрытия, сборки пакета и запуска приложения, когда они применимы и окружение доступно. При ранее установленной инструментализации coverage верни обычный режим перед проверкой чистой компиляции.
 5. Проверь diff сборки и исходников. Убедись, что CI использует целевую версию, все обязательные модули собираются и тесты проходят. В итоговом отчёте перечисли результаты и явно пропущенные проверки. При инфраструктурном сбое укажи, какая часть проверки осталась невыполненной.
 
-[Перенос на 3.3](https://docs.scala-lang.org/scala3/guides/migration/migrating-to-3-3.html) · [Проходы до 3.9](https://docs.scala-lang.org/scala3/guides/migration/migrating-to-3-9.html) · [Переписывание синтаксиса](https://docs.scala-lang.org/scala3/guides/migration/syntax-rewriting.html) · [Импорт given](https://docs.scala-lang.org/scala3/reference/contextual/given-imports.html)
+[Миграция на 3.9](https://docs.scala-lang.org/scala3/guides/migration/migrating-to-3-9.html) · [Переписывание синтаксиса](https://docs.scala-lang.org/scala3/guides/migration/syntax-rewriting.html) · [Импорт given](https://docs.scala-lang.org/scala3/reference/contextual/given-imports.html)
