@@ -35,7 +35,7 @@
 
 ## Circe `@JsonCodec`
 
-Если проект использует `io.circe.generic.JsonCodec` для обычного case class и версия Circe поддерживает Scala 3 derivation, перенеси кодек вместе с моделью.
+Сначала установи полный import аннотации и её аргументы. Существуют разные `JsonCodec`, в том числе `io.circe.generic.JsonCodec` и `io.circe.derivation.annotations.JsonCodec`, у которых могут отличаться настройки. Для `io.circe.generic.JsonCodec` на обычном case class без настроек, если версия Circe поддерживает Scala 3 derivation, используй следующий вариант и проверь совместимость.
 
 ```scala
 // Scala 2
@@ -52,9 +52,9 @@ case class User(id: String) derives Codec.AsObject
 
 Проверь, какие `Encoder` и `Decoder` были доступны до миграции, в каком scope и какими экземплярами пользовались вызовы. Учитывай `encodeOnly`, `decodeOnly`, ручные кодеки, custom instances и совместимость публичного API. В этих случаях выбери соответствующую раздельную derivation либо сохрани явные инстансы. Не создавай дублирующие кодеки.
 
-Для настроенной деривации, включая `@ConfiguredJsonCodec`, сохрани `Configuration`, преобразование имён, discriminator, defaults и структуру ADT. Подбери поддерживаемый версией Circe Scala 3 API configured derivation. Сверь исходные и полученные JSON через существующие тесты на encode и decode. При отсутствии подходящей замены или невозможности подтвердить контракт остановись и опиши блокер.
+`Codec.AsObject` не применяет `io.circe.derivation.Configuration` автоматически. Для настроенной деривации проверь возможность `io.circe.derivation.ConfiguredCodec`, `ConfiguredEncoder` или `ConfiguredDecoder` в выбранной версии Circe. Для настроенной деривации, включая `@ConfiguredJsonCodec`, сохрани `Configuration`, преобразование имён, discriminator, defaults и структуру ADT. Подбери поддерживаемый версией Circe Scala 3 API configured derivation. Сверь исходные и полученные JSON через существующие тесты на encode и decode. При отсутствии подходящей замены или невозможности подтвердить контракт остановись и опиши блокер.
 
-[Scala 3 migration — preparing](https://docs.scala-lang.org/scala3/guides/migration/preparing.html) · [Circe derivation migration](https://github.com/VirtusLab/scalafix-migrate-circe-generic-extras)
+[Circe Quick Start](https://circe.github.io/circe/quickstart.html) · [Circe generic-extras](https://github.com/circe/circe-generic-extras) · [Configured derivation и Configuration](https://github.com/circe/circe/issues/2136) · [Circe derivation annotations](https://github.com/circe/circe-derivation/blob/master/modules/annotations/shared/src/main/scala/io/circe/derivation/annotations/JsonCodec.scala)
 
 ## For-comprehensions после better-monadic-for
 
