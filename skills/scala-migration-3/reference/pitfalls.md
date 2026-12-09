@@ -27,10 +27,34 @@
 | После переписывания `case x: A & B =>` не компилируется | В паттерне с пересечением попробуй `case x: (A & B) =>`. Оператор `&` в типе не заменяет `with` в `extends`. |
 | ZIO `.provide` требует слой для `Nothing` | Проверь ожидаемое окружение эффекта и тип, который вывел builder или endpoint. Добавь ожидаемый тип эффекта или явный аргумент типа на границе, где теряется точность. Затем проверь состав слоёв. |
 | PureConfig сообщает `No given ConfigReader` | Проверь Scala 3-модуль деривации и поддержку `derives ConfigReader` в выбранной версии. Найди отсутствующий `ConfigReader` поля и проверь чтение существующего конфига. |
-| Circe не выводит кодек или перестала раскрываться макроаннотация | Проверь поддержку конкретного API в выбранном `_3`-артефакте. При блокирующей макроаннотации действуй по правилу о макросах. Если меняешь способ деривации, проверь имена полей, discriminator и ключи `Map` через `KeyEncoder` и `KeyDecoder` на существующих JSON-примерах. |
+| Circe не выводит кодек или перестала раскрываться макроаннотация | Проверь поддержку конкретного API в выбранном `_3`-артефакте. Для `@JsonCodec` используй отдельное правило ниже. При других блокирующих макроаннотациях действуй по правилу о макросах. Если меняешь способ деривации, проверь имена полей, discriminator и ключи `Map` через `KeyEncoder` и `KeyDecoder` на существующих JSON-примерах. |
 | У уже используемого Futon нет Doobie, Circe, Tapir или другого инстанса | Найди точный инстанс и его прежний источник. Сохрани семантику mapping, JSON и схемы. Добавляй нужное определение точечно. Проверяй Doobie `Read`/`Write` и `Get`/`Put` по фактическому вызову. |
 | Scala 3 ругается на generated sources или scalafmt | Проверь версию генератора, входы и параметры плагина. Для исходников Scala 3 используй подходящий dialect scalafmt, а диалект для `build.sbt` и `project/` выбирай по версии sbt. Определения сборки в sbt 1.x компилируются на Scala 2.12. Проверь проектные алиасы форматирования. |
 | Второй `compile` пересобирает неизменённые исходники или строгая Java-цель вызывает сбой | Сохрани версию компилятора, JDK, команду и первую диагностику. Проверь, применимы ли к выбранному патчу известные регрессии, например [повторная компиляция Zinc](https://github.com/scala/scala3/issues/27496) и [сбой с `-release` и multi-release JAR](https://github.com/scala/scala3/issues/27486), о которых сообщили для 3.9.0. Сохрани требования проекта к JDK до решения пользователя. |
+
+
+## Circe `@JsonCodec`
+
+Если проект использует `io.circe.generic.JsonCodec` для обычного case class и версия Circe поддерживает Scala 3 derivation, перенеси кодек вместе с моделью.
+
+```scala
+// Scala 2
+import io.circe.generic.JsonCodec
+
+@JsonCodec
+case class User(id: String)
+
+// Scala 3
+import io.circe.Codec
+
+case class User(id: String) derives Codec.AsObject
+```
+
+Проверь, какие `Encoder` и `Decoder` были доступны до миграции, в каком scope и какими экземплярами пользовались вызовы. Учитывай `encodeOnly`, `decodeOnly`, ручные кодеки, custom instances и совместимость публичного API. В этих случаях выбери соответствующую раздельную derivation либо сохрани явные инстансы. Не создавай дублирующие кодеки.
+
+Для настроенной деривации, включая `@ConfiguredJsonCodec`, сохрани `Configuration`, преобразование имён, discriminator, defaults и структуру ADT. Подбери поддерживаемый версией Circe Scala 3 API configured derivation. Сверь исходные и полученные JSON через существующие тесты на encode и decode. При отсутствии подходящей замены или невозможности подтвердить контракт остановись и опиши блокер.
+
+[Scala 3 migration — preparing](https://docs.scala-lang.org/scala3/guides/migration/preparing.html) · [Circe derivation migration](https://github.com/VirtusLab/scalafix-migrate-circe-generic-extras)
 
 ## For-comprehensions после better-monadic-for
 
