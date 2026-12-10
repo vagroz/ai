@@ -60,18 +60,29 @@ case class User(id: String) derives Codec.AsObject
 
 Источники: [Vulcan 1.14.0 Scala 3 derivation](https://github.com/typelevel/vulcan/blob/v1.14.0/modules/generic/src/main/scala-3/vulcan/generic/package.scala), [Vulcan 2 migration](https://typelevel.org/vulcan/migration.html), [sbt-avrohugger 2.17.1](https://github.com/julianpeeters/sbt-avrohugger/blob/v2.17.1/README.md).
 
-## Tofu `Loggable`
+## Tofu `Loggable` и `ZLogAnnotation` (0.14.3)
 
-Для `@derive(loggable)` от Derevo проверь наличие Scala 3 API в выбранной версии Tofu. Если доступен extension `derived`, используй `derives Loggable` и явный импорт extension.
+Для Tofu 0.14.3 API ниже подтверждён исходниками. Не скачивай их повторно: используй пример и проверь компиляцию. Для другой версии либо конкретной ошибки проверяй фактический API.
 
 ```scala
 import tofu.logging.Loggable
-import tofu.logging.derivation.derived
+import tofu.logging.derivation.{derived, loggable}
+import tofu.logging.zlogs.ZLogAnnotation
 
+// Вместо @derive(loggable) на case class:
 case class CacheLog(key: String) derives Loggable
+
+// Вместо loggable.generate[T] для типа с Mirror.Of[T]:
+val cacheLoggable: Loggable[CacheLog] = loggable.instance[CacheLog]
+
+// Сохранить ту же аннотацию, ключ и передаваемый Loggable:
+val annotation: ZLogAnnotation[CacheLog] =
+  ZLogAnnotation.make[CacheLog]("cache")(cacheLoggable)
 ```
 
-В явных определениях инстансов замени `loggable.generate[T]` на `loggable.instance[T]`, если доступен `Mirror.Of[T]`. Сохрани существующее размещение инстансов и проверь, что поиск выбирает тот же инстанс. Сравни поля и вложенность структурированных логов и поведение `@masked`, `@hidden` и `@unembed`, если они используются. [Extension `derived` в Tofu](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/logging/derivation/src/main/scala-3/tofu/logging/derivation/package.scala) · [Реализация `instance`](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/logging/derivation/src/main/scala-3/tofu/logging/derivation/LoggingDerivationImpl.scala)
+Это независимые примеры derivation: не создавай одновременно дублирующие implicit-инстансы. В `ZLogAnnotation.make[A](name)(implicit Loggable[A])` второй список параметров объявлен через `implicit`; сохрани исходный способ передачи инстанса и добавляй явный аргумент только когда нужно. Не меняй имя аннотации и `make` на `makePlain` без основания. Сохрани scope инстансов и сравни поля, вложенность и поведение `@masked`, `@hidden`, `@unembed`. Для обёрток и типов без `Mirror.Of[T]` не применяй `instance` механически: сохрани существующий Loggable или найди подходящий инстанс по фактической ошибке.
+
+Источники: [derived](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/logging/derivation/src/main/scala-3/tofu/logging/derivation/package.scala), [instance](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/logging/derivation/src/main/scala-3/tofu/logging/derivation/LoggingDerivationImpl.scala), [ZLogAnnotation](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/interop/zio2/logging/src/main/scala/tofu/logging/zlogs/ZLogAnnotation.scala).
 
 ## For-comprehensions после better-monadic-for
 
