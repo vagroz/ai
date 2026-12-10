@@ -40,6 +40,7 @@ ThisBuild / scalaVersion := "TARGET_SCALA"
 - Убери `semanticdb-scalac`, Scala 2 `kind-projector`, `better-monadic-for` и относящиеся к ним `-P:`-параметры из переносимых модулей. Если SemanticDB использовался, включи его штатной настройкой sbt.
 - Замени Scala 2 compiler flags эквивалентными настройками Scala 3 по [scalac-options-mapping.md](scalac-options-mapping.md). Сохрани существующие проверки или их поддерживаемые аналоги; новые предупреждения отложи до третьего этапа улучшений. Удали `-Xsource:3`, `-Xsource-features:*`, `-Ymacro-annotations` и Scala 2-only `-Xlint:*`. Проверяй также параметры, добавляемые sbt-плагинами.
 - Сразу включи `-Xkind-projector:underscores` в Scala 3.9.x для целевых модулей. Сохрани `_` как placeholder type lambda и `?` как wildcard. Старые `*`, `Lambda` и `λ` исправляй по смыслу, учитывая различия поддерживаемого синтаксиса.
+- Добавь `-explain` в настройки Scala 3 при переключении сборки и сохрани его после миграции.
 - Для диагностического этапа можно временно снять `-Werror`. Для зависимых настроек `scalacOptions` следи за итоговым scope `Compile` и `Test`, а также за конфигурациями отдельных модулей.
 - Исходники `project/*.scala` и `*.sbt` обрабатывай по версии Scala самого sbt. На sbt 1.x build definition компилируется на Scala 2.12. Редактируй там настройки сборки, синтаксис импортов выбирай по поддерживаемому build dialect.
 
