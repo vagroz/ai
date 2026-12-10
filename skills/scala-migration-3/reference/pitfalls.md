@@ -88,10 +88,10 @@ implicit val argumentDecoder: Decoder[ArgumentValue] = ConfiguredDecoder.derived
 
 ```scala
 import pureconfig.*
-import pureconfig.generic.derivation.default.*
-
 case class MyConfig(host: String, port: Int) derives ConfigReader
 ```
+
+В PureConfig 0.17.7+ `derives ConfigReader` работает без `pureconfig.generic.derivation.default.*`, а `default` помечен deprecated. Не добавляй этот импорт в новом коде. Если он уже присутствует, его удаление отложи до третьей фазы улучшений; если из-за него финальная компиляция с `-Werror` не проходит, сообщи пользователю о конфликте и запроси решение.
 
 Сохраняй ручные `ConfigReader` и инстансы внешних типов; при ошибке отсутствующего reader найди существующий инстанс и предоставь его в scope деривации или companion. Не создавай дубликаты. При наличии `ProductHint` / `CoproductHint` не предполагаем, что они сохранят действие: Scala 3-деривация 0.17.10 их игнорирует. Сохрани прежний контракт с подходящим явным reader; если эквивалент не найден, остановись и опиши блокер. `ConfigWriter` эта деривация не поддерживает — не заменяй его автоматически. Проверь чтение существующих конфигов и defaults имеющимися тестами.
 
@@ -139,6 +139,8 @@ for {
 [Better Fors](https://docs.scala-lang.org/scala3/reference/other-new-features/better-fors.html) · [Pattern Bindings](https://docs.scala-lang.org/scala3/reference/changed-features/pattern-bindings.html) · [better-monadic-for](https://github.com/oleg-py/better-monadic-for)
 
 ## Улучшения после миграции
+
+- Для PureConfig 0.17.7+ удали оставшиеся deprecated импорты `pureconfig.generic.derivation.default.*` после проверки, что они используются только для поддержки `derives ConfigReader`; проверь компиляцию и тесты.
 
 - При удалении underscore type lambdas замени `Either[E, _]` на `[A] =>> Either[E, A]` либо именованный alias. Проверь, что каждое заменяемое `_` действительно было placeholder. После удаления последних underscore type lambdas переключи флаг на `-Xkind-projector`.
 - При согласованном `strictEquality` проверь сравнение доменных типов, enum, Java-типов, коллекций и тестовые утверждения. Добавляй `derives CanEqual` или узкие инстансы там, где типы действительно допустимо сравнивать. Избегай общего `CanEqual`, снимающего проверку для всех типов.
