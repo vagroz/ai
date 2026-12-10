@@ -80,6 +80,19 @@ implicit val argumentDecoder: Decoder[ArgumentValue] = ConfiguredDecoder.derived
 
 Источники: [Vulcan 1.14.0 Scala 3 derivation](https://github.com/typelevel/vulcan/blob/v1.14.0/modules/generic/src/main/scala-3/vulcan/generic/package.scala), [Vulcan 2 migration](https://typelevel.org/vulcan/migration.html), [sbt-avrohugger 2.17.1](https://github.com/julianpeeters/sbt-avrohugger/blob/v2.17.1/README.md).
 
+## Futon newtype и ZIO Schema
+
+При замене `Derive.All` на проектный `Futon.All` проверь используемые инстансы: состав `Futon.All` может не включать `zio.schema.Schema`, даже если прежний `Derive.All` его предоставлял. Если компиляция сообщает `Deriving schema for ...Type is not supported`, сначала проверь наличие `zio.schema.Schema` для самого newtype. Для проекта, где доступен метод Futon `deriving`, добавь отсутствующий инстанс в companion newtype:
+
+```scala
+import zio.schema.Schema
+
+object AclResourceId extends NewType.Of[String] with Futon.All:
+  given Schema[AclResourceId] = deriving
+```
+
+Это `zio.schema.Schema`, а не `sttp.tapir.Schema`. Используй пример только если `deriving` доступен в проекте и инстанса ещё нет; сохрани исходную семантику схемы и проверь компиляцию и существующие тесты сериализации. Не добавляй инстансы всем newtype заранее.
+
 ## PureConfig 0.17.10: деривация на Scala 3
 
 Для PureConfig 0.17.10 Scala 3-деривация `ConfigReader` находится в `pureconfig-core`. Не проверяй JAR или исходники и не добавляй `pureconfig-generic-scala3` автоматически. Сохрани используемую доступную версию 0.17.10 или выше и применяй инструкции; разбирай API и зависимости только при конкретной ошибке. Если `pureconfig-core` не подключён напрямую, сначала используй существующую зависимость; добавляй его только при ошибке отсутствующего API.
