@@ -51,9 +51,7 @@ case class User(id: String) derives Codec.AsObject
 
 ## Подготовительный переход с ZIO Mock на ScalaMock
 
-Применение `zio.mock.mockable` блокирует начало миграции. В отдельной задаче на Scala 2.13 выбери версию `org.scalamock %% scalamock-zio` со scope `Test`, доступную для текущей Scala и целевой Scala 3. Перенеси затронутые спеки на `ScalamockZIOSpec`. Подавай `mock[Service]` через `.provide(...)` и настраивай ожидания внутри тестового эффекта через `ZIO.serviceWith[Service]`.
-
-Перенеси проверки аргументов, числа вызовов, порядка и ожидаемых ошибок. Для эффектов используй `returnsZIO` и `failsZIO`. Удали старые применения `@mockable` после переноса и запусти `Test / compile` и затронутые тесты на Scala 2.13. После этого повтори аудит. Оставляй в `ZLayer` тип сервиса и получай мок под этим типом через ZIO. [Руководство ScalaMock Classic для ZIO Test](https://scalamock.org/classic/zio-test/#migration-from-zio-mock)
+Применение `zio.mock.mockable` блокирует начало миграции. Остановись и сообщи пользователю, что сначала необходим отдельный переход тестов на ScalaMock Classic с ZIO Test на Scala 2.13 по [scalamock-zio-migration](../../scalamock-zio-migration/SKILL.md). Не запускай этот скилл автоматически; после завершения отдельной задачи нужен повторный аудит.
 
 ## Tofu `Loggable`
 
