@@ -80,6 +80,16 @@ implicit val argumentDecoder: Decoder[ArgumentValue] = ConfiguredDecoder.derived
 
 Источники: [Vulcan 1.14.0 Scala 3 derivation](https://github.com/typelevel/vulcan/blob/v1.14.0/modules/generic/src/main/scala-3/vulcan/generic/package.scala), [Vulcan 2 migration](https://typelevel.org/vulcan/migration.html), [sbt-avrohugger 2.17.1](https://github.com/julianpeeters/sbt-avrohugger/blob/v2.17.1/README.md).
 
+## Cats Eq и implicit scope
+
+Если до миграции компилировавшийся код после перехода не находит `cats.Eq[T]` (например, `No implicit Equal defined` у `===`), сначала найди прежний инстанс в проекте или подключённых библиотеках и источник его доступности. В Scala 3 package prefixes не входят в implicit scope как в Scala 2; инстанс в `package object` может перестать находиться. Сохрани реализацию и семантику сравнения: для инстанса проекта перенеси существующее определение в companion типа и объяви его через `given`; убери исходное определение и обнови явные обращения к имени при необходимости. Все новые инстансы объявляй через `given`, даже если массовый перевод `implicit` отложен на третий этап. Для стороннего типа, чей companion нельзя изменить, подключи существующий инстанс в нужном scope. Не создавай замену через универсальное равенство без подтверждения, что исходный Eq им пользовался. Проверь компиляцию и существующие тесты сравнения.
+
+```scala
+object Permission extends NewType.Of[String] with Futon.All {
+  given Eq[Type] = Eq.fromUniversalEquals // только если так работал прежний Eq
+}
+```
+
 ## Futon newtype и ZIO Schema
 
 При замене `Derive.All` на проектный `Futon.All` проверь используемые инстансы: состав `Futon.All` может не включать `zio.schema.Schema`, даже если прежний `Derive.All` его предоставлял. Если компиляция сообщает `Deriving schema for ...Type is not supported`, сначала проверь наличие `zio.schema.Schema` для самого newtype. Для проекта, где доступен метод Futon `deriving`, добавь отсутствующий инстанс в companion newtype:
