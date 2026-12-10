@@ -49,22 +49,60 @@ case class User(id: String) derives Codec.AsObject
 [Circe Quick Start](https://circe.github.io/circe/quickstart.html) · [Circe generic-extras](https://github.com/circe/circe-generic-extras) · [Configured derivation и Configuration](https://github.com/circe/circe/issues/2136) · [Circe derivation annotations](https://github.com/circe/circe-derivation/blob/master/modules/annotations/shared/src/main/scala/io/circe/derivation/annotations/JsonCodec.scala)
 
 
+## Circe 0.14.16: auto, semiauto и discriminator
+
+API ниже подтверждён для `io.circe %% circe-core` и `circe-generic` версии 0.14.16. Для этой и более новых версий не скачивай sources JAR и не изучай API до ошибки: применяй правила и компилируй. Сохраняй версии из проекта. Проверяй разрешение зависимостей и API только по конкретной ошибке.
+
+- `io.circe.generic.auto.*` и `io.circe.generic.semiauto.*` доступны в `circe-generic` для Scala 3. Сохраняй обычные `deriveCodec`, `deriveEncoder` и `deriveDecoder`, если они компилируются; не заменяй работающую деривацию массово. Убрать `circe-generic-extras` не означает удалить `circe-generic`.
+- `io.circe.generic.extras.Configuration` замени на `io.circe.derivation.Configuration` там, где используется configured derivation. Сохрани значение discriminator и остальные настройки. Для `deriveConfiguredCodec/Encoder/Decoder` используй `ConfiguredCodec/ConfiguredEncoder/ConfiguredDecoder.derived[T]` в scope, где доступна нужная `Configuration` и инстансы полей.
+
+```scala
+import io.circe.{Decoder, Encoder}
+import io.circe.derivation.{Configuration, ConfiguredDecoder, ConfiguredEncoder}
+
+implicit val config: Configuration = Configuration.default.withDiscriminator("type")
+implicit val argumentEncoder: Encoder[ArgumentValue] = ConfiguredEncoder.derived[ArgumentValue]
+implicit val argumentDecoder: Decoder[ArgumentValue] = ConfiguredDecoder.derived[ArgumentValue]
+```
+
+Сохрани scope кодеков, существующие ручные инстансы и конфигурацию; пример относится к ADT `ArgumentValue`, не добавляй повторные инстансы. Discriminator применяется к суммарному типу; проверь JSON для каждого варианта ADT и обратное чтение. Для `encodeOnly`, `decodeOnly`, defaults, переименований и нестандартных кодеков сохраняй исходную семантику. Удаляй `circe-generic-extras` только после переноса всех его использований; не удаляй другие зависимости без проверки их потребителей.
+
+Источники: [auto](https://github.com/circe/circe/blob/v0.14.16/modules/generic/shared/src/main/scala-3/io/circe/generic/auto.scala), [semiauto](https://github.com/circe/circe/blob/v0.14.16/modules/generic/shared/src/main/scala-3/io/circe/generic/semiauto.scala), [configured derivation](https://github.com/circe/circe/blob/v0.14.16/modules/core/shared/src/main/scala-3/io/circe/derivation/ConfiguredCodec.scala).
+
 ## Подготовительный переход с ZIO Mock на ScalaMock
 
 Применение `zio.mock.mockable` блокирует начало миграции. Остановись и сообщи пользователю, что сначала необходим отдельный переход тестов на ScalaMock Classic с ZIO Test на Scala 2.13 по [scalamock-zio-migration](../../scalamock-zio-migration/SKILL.md). Не запускай этот скилл автоматически; после завершения отдельной задачи нужен повторный аудит.
 
-## Tofu `Loggable`
+## Vulcan и sbt-avrohugger
 
-Для `@derive(loggable)` от Derevo проверь наличие Scala 3 API в выбранной версии Tofu. Если доступен extension `derived`, используй `derives Loggable` и явный импорт extension.
+- Vulcan 1.14.0 публикуется для Scala 3; его Scala 3 реализация `vulcan.generic` предоставляет `Codec.derive[A]` с `Mirror.Of[A]`. Сохрани версию и существующий вызов и импорт `vulcan.generic.*`, если компиляция проходит; не обновляй Vulcan только из-за миграции Scala. При ошибке проверь нужные `Codec` для полей и типы, затем фактическую диагностику. Не переходи автоматически на Vulcan 2: у него другие координаты, API и есть изменения поведения. Сравни Avro schema (имена, namespace, поля, defaults, union и logical types) и существующие примеры сериализации до и после миграции.
+- Документация sbt-avrohugger 2.17.1 заявляет поддержку кода для Scala 3. Сохрани текущую версию и настройки, выполни штатную генерацию и компиляцию с выбранной Scala 3; отдельно проверь используемые source sets. Это подтверждает поддержку в целом, но не гарантирует работу всех схем и параметров на Scala 3.9. Сгенерированные файлы не редактируй вручную: при ошибке ищи причину в генераторе, его настройках или исходной схеме; не меняй контракт Avro ради компиляции. Сравни схемы и проверь доступные тесты сериализации. Если предупреждение generated-кода блокирует `-Werror`, сначала проверь исправление в генераторе; при необходимости используй узкое исключение по реальной диагностике, не отключая `-Werror` целиком.
+
+Источники: [Vulcan 1.14.0 Scala 3 derivation](https://github.com/typelevel/vulcan/blob/v1.14.0/modules/generic/src/main/scala-3/vulcan/generic/package.scala), [Vulcan 2 migration](https://typelevel.org/vulcan/migration.html), [sbt-avrohugger 2.17.1](https://github.com/julianpeeters/sbt-avrohugger/blob/v2.17.1/README.md).
+
+## Tofu `Loggable` и `ZLogAnnotation` (0.14.3)
+
+Для Tofu 0.14.3 API ниже подтверждён исходниками. Не скачивай их повторно: используй пример и проверь компиляцию. Для версии 0.14.3 и выше не проверяй API заранее; исследуй его только при конкретной ошибке. Для более старой версии действуй по фактической диагностике.
 
 ```scala
 import tofu.logging.Loggable
-import tofu.logging.derivation.derived
+import tofu.logging.derivation.{derived, loggable}
+import tofu.logging.zlogs.ZLogAnnotation
 
+// Вместо @derive(loggable) на case class:
 case class CacheLog(key: String) derives Loggable
+
+// Вместо loggable.generate[T] для типа с Mirror.Of[T]:
+val cacheLoggable: Loggable[CacheLog] = loggable.instance[CacheLog]
+
+// Сохранить ту же аннотацию, ключ и передаваемый Loggable:
+val annotation: ZLogAnnotation[CacheLog] =
+  ZLogAnnotation.make[CacheLog]("cache")(cacheLoggable)
 ```
 
-В явных определениях инстансов замени `loggable.generate[T]` на `loggable.instance[T]`, если доступен `Mirror.Of[T]`. Сохрани существующее размещение инстансов и проверь, что поиск выбирает тот же инстанс. Сравни поля и вложенность структурированных логов и поведение `@masked`, `@hidden` и `@unembed`, если они используются. [Extension `derived` в Tofu](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/logging/derivation/src/main/scala-3/tofu/logging/derivation/package.scala) · [Реализация `instance`](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/logging/derivation/src/main/scala-3/tofu/logging/derivation/LoggingDerivationImpl.scala)
+Это независимые примеры derivation: не создавай одновременно дублирующие implicit-инстансы. В `ZLogAnnotation.make[A](name)(implicit Loggable[A])` второй список параметров объявлен через `implicit`; сохрани исходный способ передачи инстанса и добавляй явный аргумент только когда нужно. Не меняй имя аннотации и `make` на `makePlain` без основания. Сохрани scope инстансов и сравни поля, вложенность и поведение `@masked`, `@hidden`, `@unembed`. Для обёрток и типов без `Mirror.Of[T]` не применяй `instance` механически: сохрани существующий Loggable или найди подходящий инстанс по фактической ошибке.
+
+Источники: [derived](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/logging/derivation/src/main/scala-3/tofu/logging/derivation/package.scala), [instance](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/logging/derivation/src/main/scala-3/tofu/logging/derivation/LoggingDerivationImpl.scala), [ZLogAnnotation](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/interop/zio2/logging/src/main/scala/tofu/logging/zlogs/ZLogAnnotation.scala).
 
 ## For-comprehensions после better-monadic-for
 
