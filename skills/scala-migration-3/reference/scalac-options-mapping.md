@@ -42,7 +42,7 @@ lazy val scala3BaseOptions: Seq[String] = Seq(
 | Если | То |
 | --- | --- |
 | В используемых исходниках имеются type lambdas с `_`, например `Either[E, _]` в позиции `F[_]` | Включи `-Xkind-projector:underscores` и сохрани эти лямбды при миграции. Для wildcard используй `?`. Остатки `*`, `Lambda` и `λ` проверяй по месту и исправляй нативной type lambda, если выбранный режим их не принимает. |
-| Type lambdas с `_` отсутствуют | Включи `-Xkind-projector`. К примеру, `Either[E, *]` имеет смысл type lambda в этом режиме. Обычная декларация `F[_]` и старый `_`-wildcard сами по себе не требуют `:underscores`. |
+| Type lambdas с `_` отсутствуют | Всё равно включи `-Xkind-projector:underscores` как целевой режим. `_` используется как placeholder type lambda, `?` — wildcard. |
 | Для исходной Scala 2 заданы плагины `kind-projector` или `better-monadic-for` | Убери эти зависимости и их `-P:`-опции из конфигураций модулей, переведённых на Scala 3. Для Kind Projector используй встроенный флаг по строкам выше. Поведение for-comprehensions проверяй по [pitfalls.md](pitfalls.md#for-comprehensions-после-better-monadic-for). |
 | Проект уже полагается на `-language:implicitConversions` | Сохрани флаг в существующей области. Если он не нужен, не добавляй глобально по умолчанию. |
 | На Scala 2 включены `-Xlint:private-shadow` или `-Xlint:type-parameter-shadow` | Перенеси каждую действующую проверку на `-Wshadow:private-shadow` или `-Wshadow:type-parameter-shadow`. |
