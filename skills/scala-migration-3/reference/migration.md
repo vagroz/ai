@@ -99,6 +99,8 @@ sbt --client 'show core / Test / scalacOptions'
 
 В мигрируемом коде Scala 3 передавай явные аргументы контекстного списка через `using`, в том числе при вызове API, где список по-прежнему объявлен через `implicit`. Замени `method(args)(ctx1, ctx2)` на `method(args)(using ctx1, ctx2)`, сохранив те же инстансы. Если контекстные аргументы выводятся автоматически, оставь вызов без этого списка. Для обычных списков параметров сохрани обычный синтаксис.
 
+Если `f` принимает контекстный список параметров, перепиши `f(implicitly[A], b)` на `f(using summon[A], b)`. Для вызова с обычным первым списком применяй то же правило: `f(args)(implicitly[A], b)` → `f(args)(using summon[A], b)`. Если `implicitly[A]` передан в обычный список параметров, можно заменить его на `summon[A]`, сохранив вызов без `using`.
+
 Например, при явной передаче Avro-сериализаторов замени `)(avroKeySerializer, avroValSerializer)` на `)(using avroKeySerializer, avroValSerializer)`.
 
 Предупреждение `Implicit parameters should be provided with a using clause` исправляй в месте вызова на этапе миграции. Не подавляй его через `-Wconf`. [Официальный гайд Scala](https://docs.scala-lang.org/scala3/guides/migration/migrating-to-3-9.html)
