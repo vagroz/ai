@@ -49,6 +49,26 @@ case class User(id: String) derives Codec.AsObject
 [Circe Quick Start](https://circe.github.io/circe/quickstart.html) · [Circe generic-extras](https://github.com/circe/circe-generic-extras) · [Configured derivation и Configuration](https://github.com/circe/circe/issues/2136) · [Circe derivation annotations](https://github.com/circe/circe-derivation/blob/master/modules/annotations/shared/src/main/scala/io/circe/derivation/annotations/JsonCodec.scala)
 
 
+## Circe 0.14.16: auto, semiauto и discriminator
+
+API ниже подтверждён для `io.circe %% circe-core` и `circe-generic` версии 0.14.16. Для этой и более новых версий не скачивай sources JAR и не изучай API до ошибки: применяй правила и компилируй. Сохраняй версии из проекта. Проверяй разрешение зависимостей и API только по конкретной ошибке.
+
+- `io.circe.generic.auto.*` и `io.circe.generic.semiauto.*` доступны в `circe-generic` для Scala 3. Сохраняй обычные `deriveCodec`, `deriveEncoder` и `deriveDecoder`, если они компилируются; не заменяй работающую деривацию массово. Убрать `circe-generic-extras` не означает удалить `circe-generic`.
+- `io.circe.generic.extras.Configuration` замени на `io.circe.derivation.Configuration` там, где используется configured derivation. Сохрани значение discriminator и остальные настройки. Для `deriveConfiguredCodec/Encoder/Decoder` используй `ConfiguredCodec/ConfiguredEncoder/ConfiguredDecoder.derived[T]` в scope, где доступна нужная `Configuration` и инстансы полей.
+
+```scala
+import io.circe.{Decoder, Encoder}
+import io.circe.derivation.{Configuration, ConfiguredDecoder, ConfiguredEncoder}
+
+implicit val config: Configuration = Configuration.default.withDiscriminator("type")
+implicit val argumentEncoder: Encoder[ArgumentValue] = ConfiguredEncoder.derived[ArgumentValue]
+implicit val argumentDecoder: Decoder[ArgumentValue] = ConfiguredDecoder.derived[ArgumentValue]
+```
+
+Сохрани scope кодеков, существующие ручные инстансы и конфигурацию; пример относится к ADT `ArgumentValue`, не добавляй повторные инстансы. Discriminator применяется к суммарному типу; проверь JSON для каждого варианта ADT и обратное чтение. Для `encodeOnly`, `decodeOnly`, defaults, переименований и нестандартных кодеков сохраняй исходную семантику. Удаляй `circe-generic-extras` только после переноса всех его использований; не удаляй другие зависимости без проверки их потребителей.
+
+Источники: [auto](https://github.com/circe/circe/blob/v0.14.16/modules/generic/shared/src/main/scala-3/io/circe/generic/auto.scala), [semiauto](https://github.com/circe/circe/blob/v0.14.16/modules/generic/shared/src/main/scala-3/io/circe/generic/semiauto.scala), [configured derivation](https://github.com/circe/circe/blob/v0.14.16/modules/core/shared/src/main/scala-3/io/circe/derivation/ConfiguredCodec.scala).
+
 ## Подготовительный переход с ZIO Mock на ScalaMock
 
 Применение `zio.mock.mockable` блокирует начало миграции. Остановись и сообщи пользователю, что сначала необходим отдельный переход тестов на ScalaMock Classic с ZIO Test на Scala 2.13 по [scalamock-zio-migration](../../scalamock-zio-migration/SKILL.md). Не запускай этот скилл автоматически; после завершения отдельной задачи нужен повторный аудит.
