@@ -80,6 +80,29 @@ implicit val argumentDecoder: Decoder[ArgumentValue] = ConfiguredDecoder.derived
 
 Источники: [Vulcan 1.14.0 Scala 3 derivation](https://github.com/typelevel/vulcan/blob/v1.14.0/modules/generic/src/main/scala-3/vulcan/generic/package.scala), [Vulcan 2 migration](https://typelevel.org/vulcan/migration.html), [sbt-avrohugger 2.17.1](https://github.com/julianpeeters/sbt-avrohugger/blob/v2.17.1/README.md).
 
+## Cats Eq и implicit scope
+
+Если до миграции компилировавшийся код после перехода не находит `cats.Eq[T]` (например, `No implicit Equal defined` у `===`), сначала найди прежний инстанс в проекте или подключённых библиотеках и источник его доступности. В Scala 3 package prefixes не входят в implicit scope как в Scala 2; инстанс в `package object` может перестать находиться. Сохрани реализацию и семантику сравнения: для инстанса проекта перенеси существующее определение в companion типа и объяви его через `given`; убери исходное определение и обнови явные обращения к имени при необходимости. Все новые инстансы объявляй через `given`, даже если массовый перевод `implicit` отложен на третий этап. Для стороннего типа, чей companion нельзя изменить, подключи существующий инстанс в нужном scope. Не создавай замену через универсальное равенство без подтверждения, что исходный Eq им пользовался. Проверь компиляцию и существующие тесты сравнения.
+
+```scala
+object Permission extends NewType.Of[String] with Futon.All {
+  given Eq[Type] = Eq.fromUniversalEquals // только если так работал прежний Eq
+}
+```
+
+## Futon newtype и ZIO Schema
+
+При замене `Derive.All` на проектный `Futon.All` проверь используемые инстансы: состав `Futon.All` может не включать `zio.schema.Schema`, даже если прежний `Derive.All` его предоставлял. Если компиляция сообщает `Deriving schema for ...Type is not supported`, сначала проверь наличие `zio.schema.Schema` для самого newtype. Для проекта, где доступен метод Futon `deriving`, добавь отсутствующий инстанс в companion newtype:
+
+```scala
+import zio.schema.Schema
+
+object AclResourceId extends NewType.Of[String] with Futon.All:
+  given Schema[AclResourceId] = deriving
+```
+
+Это `zio.schema.Schema`, а не `sttp.tapir.Schema`. Используй пример только если `deriving` доступен в проекте и инстанса ещё нет; сохрани исходную семантику схемы и проверь компиляцию и существующие тесты сериализации. Не добавляй инстансы всем newtype заранее.
+
 ## PureConfig 0.17.10: деривация на Scala 3
 
 Для PureConfig 0.17.10 Scala 3-деривация `ConfigReader` находится в `pureconfig-core`. Не проверяй JAR или исходники и не добавляй `pureconfig-generic-scala3` автоматически. Сохрани используемую доступную версию 0.17.10 или выше и применяй инструкции; разбирай API и зависимости только при конкретной ошибке. Если `pureconfig-core` не подключён напрямую, сначала используй существующую зависимость; добавляй его только при ошибке отсутствующего API.
@@ -153,6 +176,9 @@ for {
 [Better Fors](https://docs.scala-lang.org/scala3/reference/other-new-features/better-fors.html) · [Pattern Bindings](https://docs.scala-lang.org/scala3/reference/changed-features/pattern-bindings.html) · [better-monadic-for](https://github.com/oleg-py/better-monadic-for)
 
 ## Улучшения после миграции
+
+- При согласованной модернизации синтаксиса переведи Scala 3 исходники на значимые отступы: `object A { ... }` → `object A:` с телом с отступом, где синтаксис поддерживается. Сохраняй группировку и семантику; build definition sbt 1.x оставь на синтаксисе Scala 2.
+- Переведи `implicit val` на `given`: по умолчанию `given Foo = expression`, при использовании имени — `given x: Foo = expression`. Сохраняй область видимости, выбранный инстанс и инициализацию; поправь импорты `given`. Не преобразуй автоматически `implicit def`, параметры и `implicit class` по этому правилу. Проверь diff, форматирование, компиляцию и тесты.
 
 - Для PureConfig 0.17.7+ удали оставшиеся deprecated импорты `pureconfig.generic.derivation.default.*` после проверки, что они используются только для встроенной деривации `ConfigReader`; проверь компиляцию и тесты.
 
