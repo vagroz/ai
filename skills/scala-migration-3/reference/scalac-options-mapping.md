@@ -19,7 +19,7 @@ lazy val scala3BaseOptions: Seq[String] = Seq(
   "-unchecked",
   "-Wvalue-discard",
   "-Wunused:imports,locals,privates,patvars,params",
-  "-Werror",
+  // -Werror включается на третьем этапе улучшений
   "-explain",
   "-explain-types",
   "-Xmax-inlines", "64",
@@ -27,13 +27,13 @@ lazy val scala3BaseOptions: Seq[String] = Seq(
 )
 ```
 
-В `params` уже входят `explicits`, `implicits` и `synthetics`. После каждой временной диагностики или компиляции с `-rewrite` восстанови `-Werror` в итоговой сборке. Ослабление разрешено только для промежуточных прогонов Scala 3. Если нужно подавить отдельное предупреждение, проверь его источник и правило проекта.
+В `params` уже входят `explicits`, `implicits` и `synthetics`. Не включай `-Werror` на этапе миграции; его включение отложено до третьего этапа улучшений. Не подавляй предупреждения только ради зелёной сборки.
 
 ## Enumeratum на Scala 3
 
 Если в модуле есть `findValues` из Enumeratum (включая `ValueEnum`), добавь `-Yretain-trees` в его Scala 3 `scalacOptions` сразу при переключении сборки, до первой компиляции. Настрой его для `Compile` и тестовых конфигураций, где компилируются такие объявления, и сохрани в итоговой сборке. Флаг сохраняет деревья классов верхнего уровня для доступа из макросов. Для `ValueEnum` он требуется по документации Enumeratum.
 
-Если Enumeratum сообщает `Intermediate enum type must be sealed`, проверь указанный промежуточный тип. Добавь `sealed`, если все его прямые наследники объявлены в том же файле и это соответствует контракту типа. При `-Werror` такое предупреждение блокирует компиляцию. Не подавляй его глобально.
+На третьем этапе, если Enumeratum сообщает `Intermediate enum type must be sealed`, проверь указанный промежуточный тип. Добавь `sealed`, если все его прямые наследники объявлены в том же файле и это соответствует контракту типа. При `-Werror` такое предупреждение блокирует компиляцию. Не подавляй его глобально.
 
 [Документация Enumeratum](https://github.com/lloydmeta/enumeratum#installation) · [Опции компилятора Scala 3](https://docs.scala-lang.org/scala3/guides/migration/options-new.html)
 
