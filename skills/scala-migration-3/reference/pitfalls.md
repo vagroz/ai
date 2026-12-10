@@ -80,6 +80,23 @@ implicit val argumentDecoder: Decoder[ArgumentValue] = ConfiguredDecoder.derived
 
 Источники: [Vulcan 1.14.0 Scala 3 derivation](https://github.com/typelevel/vulcan/blob/v1.14.0/modules/generic/src/main/scala-3/vulcan/generic/package.scala), [Vulcan 2 migration](https://typelevel.org/vulcan/migration.html), [sbt-avrohugger 2.17.1](https://github.com/julianpeeters/sbt-avrohugger/blob/v2.17.1/README.md).
 
+## PureConfig 0.17.10: деривация на Scala 3
+
+Для PureConfig 0.17.10 Scala 3-деривация `ConfigReader` находится в `pureconfig-core`. Не проверяй JAR или исходники и не добавляй `pureconfig-generic-scala3` автоматически. Сохрани используемую доступную версию 0.17.10 или выше и применяй инструкции; разбирай API и зависимости только при конкретной ошибке. Если `pureconfig-core` не подключён напрямую, сначала используй существующую зависимость; добавляй его только при ошибке отсутствующего API.
+
+Вместо недоступного `pureconfig.generic.auto.*` для нужных конфигов используй:
+
+```scala
+import pureconfig.*
+import pureconfig.generic.derivation.default.*
+
+case class MyConfig(host: String, port: Int) derives ConfigReader
+```
+
+Сохраняй ручные `ConfigReader` и инстансы внешних типов; при ошибке отсутствующего reader найди существующий инстанс и предоставь его в scope деривации или companion. Не создавай дубликаты. При наличии `ProductHint` / `CoproductHint` не предполагаем, что они сохранят действие: Scala 3-деривация 0.17.10 их игнорирует. Сохрани прежний контракт с подходящим явным reader; если эквивалент не найден, остановись и опиши блокер. `ConfigWriter` эта деривация не поддерживает — не заменяй его автоматически. Проверь чтение существующих конфигов и defaults имеющимися тестами.
+
+Источники: [Scala 3 derivation 0.17.10](https://github.com/pureconfig/pureconfig/blob/v0.17.10/docs/docs/docs/scala-3-derivation.md), [реализация в core](https://github.com/pureconfig/pureconfig/tree/v0.17.10/core/src/main/scala-3/pureconfig/generic/derivation).
+
 ## Tofu `Loggable` и `ZLogAnnotation` (0.14.3)
 
 Для Tofu 0.14.3 API ниже подтверждён исходниками. Не скачивай их повторно: используй пример и проверь компиляцию. Для версии 0.14.3 и выше не проверяй API заранее; исследуй его только при конкретной ошибке. Для более старой версии действуй по фактической диагностике.
