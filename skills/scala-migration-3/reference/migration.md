@@ -106,7 +106,7 @@ sbt --client 'show core / Test / scalacOptions'
 
 Предупреждение `Implicit parameters should be provided with a using clause` исправляй в месте вызова на этапе миграции. Не подавляй его через `-Wconf`. [Официальный гайд Scala](https://docs.scala-lang.org/scala3/guides/migration/migrating-to-3-9.html)
 
-Существующий `implicit`-код можно исправлять точечно при ошибках миграции. При переводе объявления на `given` и `using` сохраняй имя инстанса, scope и приоритет. Компиляция и тесты должны подтвердить выбранный экземпляр.
+В мигрируемых Scala 3 исходниках переведи объявления `implicit val` в `given`: по умолчанию используй `given Foo = expression`, а когда имя используется явно — `given x: Foo = expression`. Сохраняй scope, семантику и выбор инстансов; учитывай отличие импортов `given`. Не преобразуй автоматически `implicit def`, параметры и `implicit class` по этому правилу. Компиляция и тесты должны подтвердить выбранный экземпляр.
 
 ```scala
 // Scala 2
@@ -127,7 +127,7 @@ def sorted(xs: List[User])(using ord: Ordering[User]) =
 
 Справка — [импорт given в Scala 3](https://docs.scala-lang.org/scala3/reference/contextual/given-imports.html).
 
-Старый синтаксис control expressions и фигурные скобки допустимы в Scala 3. Если пользователь согласовал их унификацию, выполни отдельный проход `-new-syntax -rewrite` и проверь diff. Значимые отступы выбираются отдельно. `strictEquality` обсуждается перед режимом улучшений.
+В мигрируемых исходниках Scala 3 переведи объявления и блоки на синтаксис со значимыми отступами: например, `object A { ... }` → `object A: ...` с отступом тела. Применяй синтаксис с отступами там, где он поддерживается, сохраняя семантику и корректную группировку выражений; после прохода проверь форматирование, diff и компиляцию. Не переписывай build definition sbt 1.x в синтаксис Scala 3. `strictEquality` обсуждается перед режимом улучшений.
 
 ## 5. Заверши проход
 
