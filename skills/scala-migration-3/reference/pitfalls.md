@@ -39,12 +39,12 @@ case class User(id: String)
 // Scala 3
 import io.circe.Codec
 
-case class User(id: String) derives Codec.AsObject
+case class User(id: String) derives Codec
 ```
 
 Проверь, какие `Encoder` и `Decoder` были доступны до миграции, в каком scope и какими экземплярами пользовались вызовы. Учитывай `encodeOnly`, `decodeOnly`, ручные кодеки, custom instances и совместимость публичного API. В этих случаях выбери соответствующую раздельную derivation либо сохрани явные инстансы. Не создавай дублирующие кодеки.
 
-`Codec.AsObject` не применяет `io.circe.derivation.Configuration` автоматически. Для настроенной деривации проверь возможность `io.circe.derivation.ConfiguredCodec`, `ConfiguredEncoder` или `ConfiguredDecoder` в выбранной версии Circe. Для настроенной деривации, включая `@ConfiguredJsonCodec`, сохрани `Configuration`, преобразование имён, discriminator, defaults и структуру ADT. Подбери поддерживаемый версией Circe Scala 3 API configured derivation. Сверь исходные и полученные JSON через существующие тесты на encode и decode. При отсутствии подходящей замены или невозможности подтвердить контракт остановись и опиши блокер.
+`derives Codec` не применяет `io.circe.derivation.Configuration` автоматически. Для настроенной деривации проверь возможность `io.circe.derivation.ConfiguredCodec`, `ConfiguredEncoder` или `ConfiguredDecoder` в выбранной версии Circe. Для настроенной деривации, включая `@ConfiguredJsonCodec`, сохрани `Configuration`, преобразование имён, discriminator, defaults и структуру ADT. Подбери поддерживаемый версией Circe Scala 3 API configured derivation. Сверь исходные и полученные JSON через существующие тесты на encode и decode. При отсутствии подходящей замены или невозможности подтвердить контракт остановись и опиши блокер.
 
 [Circe Quick Start](https://circe.github.io/circe/quickstart.html) · [Circe generic-extras](https://github.com/circe/circe-generic-extras) · [Configured derivation и Configuration](https://github.com/circe/circe/issues/2136) · [Circe derivation annotations](https://github.com/circe/circe-derivation/blob/master/modules/annotations/shared/src/main/scala/io/circe/derivation/annotations/JsonCodec.scala)
 
@@ -111,6 +111,18 @@ implicit def putMM[C[_]](using
 ```
 
 Это обновление существующих методов, а не новые инстансы; массовый перевод `implicit` в `given` остаётся на третьем этапе. Проверь компиляцию кортежей и используемых контейнеров, а также существующие тесты работы с БД.
+
+## Chimney: импорты DSL на Scala 3
+
+При переходе на Scala 3 замени импорт Scala 2 `io.scalaland.chimney.dsl.TransformerOps` на импорт используемых методов DSL. Для `.transformInto` используй `import io.scalaland.chimney.dsl.transformInto`; если в файле применяются другие методы DSL, импортируй их явно или используй `import io.scalaland.chimney.dsl.*` в соответствии с правилами импортов проекта. Пример:
+
+```scala
+import io.scalaland.chimney.dsl.transformInto
+
+val domainId = src.id.transformInto[DomainSubjectId]
+```
+
+Сохрани существующие `Transformer`, настройки и семантику преобразования; не заменяй использование DSL вручную и не меняй версию библиотеки без конкретной причины. После замены проверь компиляцию и существующие тесты преобразования. Если импорт исправлен, но остаётся ошибка вывода преобразования, разбирай конкретную диагностику. [Документация Chimney: Quick Start](https://chimney.readthedocs.io/en/stable/quickstart/) · [варианты импортов DSL](https://chimney.readthedocs.io/en/stable/cheatsheet/).
 
 ## Futon newtype и ZIO Schema
 
