@@ -91,7 +91,19 @@ import pureconfig.*
 case class MyConfig(host: String, port: Int) derives ConfigReader
 ```
 
-В PureConfig 0.17.7+ `derives ConfigReader` работает без `pureconfig.generic.derivation.default.*`, а `default` помечен deprecated. Не добавляй этот импорт в новом коде. Если он уже присутствует, его удаление отложи до третьей фазы улучшений; если из-за него финальная компиляция с `-Werror` не проходит, сообщи пользователю о конфликте и запроси решение.
+В PureConfig 0.17.7+ встроенная деривация `ConfigReader` доступна без `pureconfig.generic.derivation.default.*`: это относится и к `derives ConfigReader`, и к явному вызову `ConfigReader.derived[T]`. Импорт `default` помечен deprecated. Не добавляй этот импорт в новом коде. Если он уже присутствует, его удаление отложи до третьей фазы улучшений; если из-за него финальная компиляция с `-Werror` не проходит, сообщи пользователю о конфликте и запроси решение.
+
+Для case class из Osen, если отсутствует `ConfigReader`, сначала найди готовые PureConfig-инстансы в соответствующем модуле Osen и подключи их: подмешай trait с инстансами или импортируй их из объекта. В Scala 3 `import instances.*` импортирует обычные члены и `implicit` старого синтаксиса, но для объявленных через `given` инстансов используй `import instances.given` (либо `import instances.{given, *}`); импорт package сам по себе не подключает члены вложенных объектов и трейтов. Например, `PureconfigDatabaseInstances` и `PureconfigTelemetryInstances` можно подмешать в общий trait инстансов. Не создавай дубликаты существующих reader.
+
+Если готового reader в Osen нет, для внешнего case class добавь явный инстанс в нужном scope, например:
+
+```scala
+import pureconfig.ConfigReader
+
+given ConfigReader[ThermostatConfig] = ConfigReader.derived
+```
+
+При деривации учитывай необходимые инстансы полей, исходное поведение и ограничения hints ниже. Если готового решения нет, следуй общему лимиту диагностики.
 
 Сохраняй ручные `ConfigReader` и инстансы внешних типов; при ошибке отсутствующего reader найди существующий инстанс и предоставь его в scope деривации или companion. Не создавай дубликаты. Встроенная деривация из `pureconfig-core` игнорирует `ProductHint` и `CoproductHint`, включая `FieldCoproductHint`. Успешная компиляция sealed-иерархии или тест с тегом по умолчанию не доказывают, что кастомный hint применён. Проверь чтение реального конфига с настроенным полем выбора варианта и значениями тегов. Если проект зависит от hint, используй существующий совместимый reader, деривацию из `pureconfig-generic-scala3`, которая учитывает hints, или явный reader. Если эквивалент не найден, остановись и опиши блокер. `ConfigWriter` эта деривация не поддерживает — не заменяй его автоматически. Проверь чтение существующих конфигов и defaults имеющимися тестами.
 
@@ -142,7 +154,7 @@ for {
 
 ## Улучшения после миграции
 
-- Для PureConfig 0.17.7+ удали оставшиеся deprecated импорты `pureconfig.generic.derivation.default.*` после проверки, что они используются только для поддержки `derives ConfigReader`; проверь компиляцию и тесты.
+- Для PureConfig 0.17.7+ удали оставшиеся deprecated импорты `pureconfig.generic.derivation.default.*` после проверки, что они используются только для встроенной деривации `ConfigReader`; проверь компиляцию и тесты.
 
 - При удалении underscore type lambdas замени `Either[E, _]` на `[A] =>> Either[E, A]` либо именованный alias. Проверь, что каждое заменяемое `_` действительно было placeholder. После удаления последних underscore type lambdas сохрани `-Xkind-projector:underscores`.
 - При согласованном `strictEquality` проверь сравнение доменных типов, enum, Java-типов, коллекций и тестовые утверждения. Добавляй `derives CanEqual` или узкие инстансы там, где типы действительно допустимо сравнивать. Избегай общего `CanEqual`, снимающего проверку для всех типов.
