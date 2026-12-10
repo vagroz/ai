@@ -37,6 +37,10 @@ lazy val scala3BaseOptions: Seq[String] = Seq(
 
 [Документация Enumeratum](https://github.com/lloydmeta/enumeratum#installation) · [Опции компилятора Scala 3](https://docs.scala-lang.org/scala3/guides/migration/options-new.html)
 
+## Диагностика ошибок
+
+Добавь `-explain` сразу при переключении модулей на Scala 3. Сохрани его в итоговых `scalacOptions` для `Compile` и тестовых конфигураций, чтобы получать подробные объяснения ошибок. Это диагностический флаг, он не включает новые предупреждения.
+
 ## Выбор флагов по результатам аудита
 
 | Если | То |
