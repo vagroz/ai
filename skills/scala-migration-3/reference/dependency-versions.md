@@ -13,12 +13,15 @@
 3. Разрешай артефакт через принятые резолверы проекта. После смены версии проверь `dependencyTree`, конфликты версий, `Compile` и `Test`. Суффикс `_3` подтверждает публикацию для Scala 3, а пригодность для проекта подтверждает его сборка.
 4. `CrossVersion.for3Use2_13` используй как исключение для конкретной совместимой JVM-библиотеки, когда её Scala 2-макросы не вызываются и проверено отсутствие конфликтующего `_3` той же библиотеки в classpath. Зафиксируй причину. Для собственного публикуемого модуля вынеси такое исключение на решение пользователя.
 
-## Подтверждённые публичные публикации
+## Подтверждённые версии для Scala 3
 
-Это примеры опубликованных `_3`-артефактов. Они служат отправными точками при разрешении зависимостей. Совместимость с зависимостями конкретного проекта нужно проверять отдельно.
+Для каждого конкретного артефакта ниже указан подтверждённый ориентир. Если версия проекта равна ему или новее, сохрани её и не проверяй заранее публикацию `_3`, исходники и API; перейди к компиляции. Сравнивай числовые компоненты версий; RC не считай выше финального релиза того же номера. Правило не распространяется автоматически на другие артефакты семейства. При конкретной ошибке компиляции или разрешения разбери её по месту. Наличие артефакта и версия сами по себе не гарантируют одинаковое поведение или совместимость API после смены major; проверяй поведение существующими тестами.
 
 | sbt-координаты | Подтверждённая версия | Что проверить |
 | --- | --- | --- |
+| `com.github.fd4s %% vulcan-generic` | `1.14.0` · [Scala 3 implementation](https://github.com/typelevel/vulcan/blob/v1.14.0/modules/generic/src/main/scala-3/vulcan/generic/package.scala) | Используй `Codec.derive` и правила Avro из `pitfalls.md`. |
+| `tf.tofu %% tofu-logging-derivation` | `0.14.3` · [Scala 3 implementation](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/logging/derivation/src/main/scala-3/tofu/logging/derivation/package.scala) | Примеры `Loggable` в `pitfalls.md`; не проверяй API повторно для 0.14.3 и выше. |
+| `com.julianpeeters` sbt plugin `sbt-avrohugger` | `2.17.1` · [README](https://github.com/julianpeeters/sbt-avrohugger/blob/v2.17.1/README.md) | Поддерживает генерацию для Scala 3; сохранить версию и проверить штатной компиляцией. |
 | `com.beachape %% enumeratum` | `1.9.9` · [Maven Central](https://central.sonatype.com/artifact/com.beachape/enumeratum_3) | `findValues` и артефакты фактически используемых интеграций, включая Circe и Doobie. |
 | `eu.timepit %% refined` | `0.11.3` · [Maven Central](https://central.sonatype.com/artifact/eu.timepit/refined_3) | Вывод предикатов, литералы и используемые интеграции. |
 | `org.tpolecat %% doobie-core` | `1.0.0-RC12` · [Maven Central](https://central.sonatype.com/artifact/org.tpolecat/doobie-core_3) | Это RC. Согласованность `doobie-*` и используемых расширений, SQL mapping, `Read`/`Write`, `Get`/`Put`. |
