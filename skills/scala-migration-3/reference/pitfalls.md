@@ -112,6 +112,18 @@ implicit def putMM[C[_]](using
 
 Это обновление существующих методов, а не новые инстансы; массовый перевод `implicit` в `given` остаётся на третьем этапе. Проверь компиляцию кортежей и используемых контейнеров, а также существующие тесты работы с БД.
 
+## Chimney: импорты DSL на Scala 3
+
+При переходе на Scala 3 замени импорт Scala 2 `io.scalaland.chimney.dsl.TransformerOps` на импорт используемых методов DSL. Для `.transformInto` используй `import io.scalaland.chimney.dsl.transformInto`; если в файле применяются другие методы DSL, импортируй их явно или используй `import io.scalaland.chimney.dsl.*` в соответствии с правилами импортов проекта. Пример:
+
+```scala
+import io.scalaland.chimney.dsl.transformInto
+
+val domainId = src.id.transformInto[DomainSubjectId]
+```
+
+Сохрани существующие `Transformer`, настройки и семантику преобразования; не заменяй использование DSL вручную и не меняй версию библиотеки без конкретной причины. После замены проверь компиляцию и существующие тесты преобразования. Если импорт исправлен, но остаётся ошибка вывода преобразования, разбирай конкретную диагностику. [Документация Chimney: Quick Start](https://chimney.readthedocs.io/en/stable/quickstart/) · [варианты импортов DSL](https://chimney.readthedocs.io/en/stable/cheatsheet/).
+
 ## Futon newtype и ZIO Schema
 
 При замене `Derive.All` на проектный `Futon.All` проверь используемые инстансы: состав `Futon.All` может не включать `zio.schema.Schema`, даже если прежний `Derive.All` его предоставлял. Если компиляция сообщает `Deriving schema for ...Type is not supported`, сначала проверь наличие `zio.schema.Schema` для самого newtype. Для проекта, где доступен метод Futon `deriving`, добавь отсутствующий инстанс в companion newtype:
