@@ -29,12 +29,24 @@ lazy val scala3BaseOptions: Seq[String] = Seq(
 
 В `params` уже входят `explicits`, `implicits` и `synthetics`. После каждой временной диагностики или компиляции с `-rewrite` восстанови `-Werror` в итоговой сборке. Ослабление разрешено только для промежуточных прогонов Scala 3. Если нужно подавить отдельное предупреждение, проверь его источник и правило проекта.
 
+## Enumeratum на Scala 3
+
+Если в модуле есть `findValues` из Enumeratum (включая `ValueEnum`), добавь `-Yretain-trees` в его Scala 3 `scalacOptions` сразу при переключении сборки, до первой компиляции. Настрой его для `Compile` и тестовых конфигураций, где компилируются такие объявления, и сохрани в итоговой сборке. Флаг сохраняет деревья классов верхнего уровня для доступа из макросов. Для `ValueEnum` он требуется по документации Enumeratum.
+
+Если Enumeratum сообщает `Intermediate enum type must be sealed`, проверь указанный промежуточный тип. Добавь `sealed`, если все его прямые наследники объявлены в том же файле и это соответствует контракту типа. При `-Werror` такое предупреждение блокирует компиляцию. Не подавляй его глобально.
+
+[Документация Enumeratum](https://github.com/lloydmeta/enumeratum#installation) · [Опции компилятора Scala 3](https://docs.scala-lang.org/scala3/guides/migration/options-new.html)
+
+## Диагностика ошибок
+
+Добавь `-explain` сразу при переключении модулей на Scala 3. Сохрани его в итоговых `scalacOptions` для `Compile` и тестовых конфигураций, чтобы получать подробные объяснения ошибок. Это диагностический флаг, он не включает новые предупреждения.
+
 ## Выбор флагов по результатам аудита
 
 | Если | То |
 | --- | --- |
 | В используемых исходниках имеются type lambdas с `_`, например `Either[E, _]` в позиции `F[_]` | Включи `-Xkind-projector:underscores` и сохрани эти лямбды при миграции. Для wildcard используй `?`. Остатки `*`, `Lambda` и `λ` проверяй по месту и исправляй нативной type lambda, если выбранный режим их не принимает. |
-| Type lambdas с `_` отсутствуют | Включи `-Xkind-projector`. К примеру, `Either[E, *]` имеет смысл type lambda в этом режиме. Обычная декларация `F[_]` и старый `_`-wildcard сами по себе не требуют `:underscores`. |
+| Type lambdas с `_` отсутствуют | Всё равно включи `-Xkind-projector:underscores` как целевой режим. `_` используется как placeholder type lambda, `?` — wildcard. |
 | Для исходной Scala 2 заданы плагины `kind-projector` или `better-monadic-for` | Убери эти зависимости и их `-P:`-опции из конфигураций модулей, переведённых на Scala 3. Для Kind Projector используй встроенный флаг по строкам выше. Поведение for-comprehensions проверяй по [pitfalls.md](pitfalls.md#for-comprehensions-после-better-monadic-for). |
 | Проект уже полагается на `-language:implicitConversions` | Сохрани флаг в существующей области. Если он не нужен, не добавляй глобально по умолчанию. |
 | На Scala 2 включены `-Xlint:private-shadow` или `-Xlint:type-parameter-shadow` | Перенеси каждую действующую проверку на `-Wshadow:private-shadow` или `-Wshadow:type-parameter-shadow`. |

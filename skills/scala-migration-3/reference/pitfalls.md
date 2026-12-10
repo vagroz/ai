@@ -18,7 +18,7 @@
 | `xs.toArray(ClassTag.Int)` и другие явные аргументы контекстных параметров | В Scala 3.9 таким вызовам может требоваться `using`. Применяй `xs.toArray(using ClassTag.Int)` по смыслу. |
 | После переписывания `case x: A & B =>` не компилируется | В паттерне с пересечением попробуй `case x: (A & B) =>`. Оператор `&` в типе не заменяет `with` в `extends`. |
 | ZIO `.provide` требует слой для `Nothing` | Проверь ожидаемое окружение эффекта и тип, который вывел builder или endpoint. Добавь ожидаемый тип эффекта или явный аргумент типа на границе, где теряется точность. Затем проверь состав слоёв. |
-| PureConfig сообщает `No given ConfigReader` | Проверь Scala 3-модуль деривации и поддержку `derives ConfigReader` в выбранной версии. Найди отсутствующий `ConfigReader` поля. Сохрани имеющийся reader или помести его в companion соответствующего типа либо в область видимости деривации. Проверь чтение существующего конфига. |
+| PureConfig сообщает `No given ConfigReader` | Сначала проверь импорт существующего reader по [правилам поиска инстансов](migration.md#контекстные-параметры-и-расширения). Если был только `instances.*`, попробуй импорт нужного `given` по имени или типу и повтори компиляцию. Для деривации импорт должен быть видим в месте её выполнения. Если подходящего reader нет, действуй по разделу PureConfig ниже и проверь чтение существующего конфига. |
 | Circe не выводит кодек или перестала раскрываться макроаннотация | Проверь поддержку конкретного API в выбранном `_3`-артефакте. Для `@JsonCodec` используй отдельное правило ниже. Для `@derive(loggable)` и `loggable.generate` используй правило Tofu ниже. Для остальных библиотечных аннотаций проверь доступную замену при ошибке сборки. Если меняешь способ деривации, проверь имена полей, discriminator и ключи `Map` через `KeyEncoder` и `KeyDecoder` на существующих JSON-примерах. |
 | У уже используемого Futon нет Doobie, Circe, Tapir или другого инстанса | Найди точный инстанс и его прежний источник. Сохрани семантику mapping, JSON и схемы. Добавляй нужное определение точечно. Проверяй Doobie `Read`/`Write` и `Get`/`Put` по фактическому вызову. Если диагностика явно указывает на конфликт общего адаптера коллекций с деривацией кортежей `Read`, сузь адаптер до реально используемых контейнеров и проверь чтение массивов и составных строк. Для ключей `Map` проверь `KeyEncoder` и `KeyDecoder` в Circe или `Schema` ключа при использовании zio-schema. |
 | Scala 3 ругается на generated sources или scalafmt | Проверь версию генератора, входы и параметры плагина. Для исходников Scala 3 используй подходящий dialect scalafmt, а диалект для `build.sbt` и `project/` выбирай по версии sbt. Определения сборки в sbt 1.x компилируются на Scala 2.12. Проверь проектные алиасы форматирования. |
@@ -80,6 +80,25 @@ implicit val argumentDecoder: Decoder[ArgumentValue] = ConfiguredDecoder.derived
 
 Источники: [Vulcan 1.14.0 Scala 3 derivation](https://github.com/typelevel/vulcan/blob/v1.14.0/modules/generic/src/main/scala-3/vulcan/generic/package.scala), [Vulcan 2 migration](https://typelevel.org/vulcan/migration.html), [sbt-avrohugger 2.17.1](https://github.com/julianpeeters/sbt-avrohugger/blob/v2.17.1/README.md).
 
+## PureConfig 0.17.10: деривация на Scala 3
+
+Для PureConfig 0.17.10 Scala 3-деривация `ConfigReader` находится в `pureconfig-core`. Не проверяй JAR или исходники и не добавляй `pureconfig-generic-scala3` автоматически. Сохрани используемую доступную версию 0.17.10 или выше и применяй инструкции; разбирай API и зависимости только при конкретной ошибке. Если `pureconfig-core` не подключён напрямую, сначала используй существующую зависимость; добавляй его только при ошибке отсутствующего API.
+
+Вместо недоступного `pureconfig.generic.auto.*` для нужных конфигов используй:
+
+```scala
+import pureconfig.*
+case class MyConfig(host: String, port: Int) derives ConfigReader
+```
+
+В PureConfig 0.17.7+ `derives ConfigReader` работает без `pureconfig.generic.derivation.default.*`, а `default` помечен deprecated. Не добавляй этот импорт в новом коде. Если он уже присутствует, его удаление отложи до третьей фазы улучшений; если из-за него финальная компиляция с `-Werror` не проходит, сообщи пользователю о конфликте и запроси решение.
+
+Сохраняй ручные `ConfigReader` и инстансы внешних типов; при ошибке отсутствующего reader найди существующий инстанс и предоставь его в scope деривации или companion. Не создавай дубликаты. Встроенная деривация из `pureconfig-core` игнорирует `ProductHint` и `CoproductHint`, включая `FieldCoproductHint`. Успешная компиляция sealed-иерархии или тест с тегом по умолчанию не доказывают, что кастомный hint применён. Проверь чтение реального конфига с настроенным полем выбора варианта и значениями тегов. Если проект зависит от hint, используй существующий совместимый reader, деривацию из `pureconfig-generic-scala3`, которая учитывает hints, или явный reader. Если эквивалент не найден, остановись и опиши блокер. `ConfigWriter` эта деривация не поддерживает — не заменяй его автоматически. Проверь чтение существующих конфигов и defaults имеющимися тестами.
+
+Для `Map[Newtype, A]` наличие отдельных `ConfigReader[Newtype]` и `ConfigReader[A]` не даёт reader для всей карты. Стандартный `mapReader` из `pureconfig-core` 0.17.10 читает `Map[String, A]`. Если в проекте нет подходящего инстанса, добавь явный reader для конкретного типа карты в scope деривации. Возьми `ConfigReader[Map[String, A]]` и преобразуй строковые ключи прежним способом. Используй `map` для полного преобразования или `emap` для валидации. Сохрани обработку некорректных ключей и коллизий при преобразовании. Проверь чтение существующей конфигурации, например `Map[TenantId, Set[CaveatConfig]]` в `AppConfigSpec`. [Стандартный mapReader](https://github.com/pureconfig/pureconfig/blob/v0.17.10/core/src/main/scala/pureconfig/CollectionReaders.scala) · [Деривация с учётом hints](https://github.com/pureconfig/pureconfig/blob/v0.17.10/modules/generic-scala3/src/main/scala/pureconfig/generic/scala3/HintsAwareCoproductConfigReaderDerivation.scala)
+
+Источники: [Scala 3 derivation 0.17.10](https://github.com/pureconfig/pureconfig/blob/v0.17.10/docs/docs/docs/scala-3-derivation.md), [реализация в core](https://github.com/pureconfig/pureconfig/tree/v0.17.10/core/src/main/scala-3/pureconfig/generic/derivation).
+
 ## Tofu `Loggable` и `ZLogAnnotation` (0.14.3)
 
 Для Tofu 0.14.3 API ниже подтверждён исходниками. Не скачивай их повторно: используй пример и проверь компиляцию. Для версии 0.14.3 и выше не проверяй API заранее; исследуй его только при конкретной ошибке. Для более старой версии действуй по фактической диагностике.
@@ -123,7 +142,9 @@ for {
 
 ## Улучшения после миграции
 
-- При удалении underscore type lambdas замени `Either[E, _]` на `[A] =>> Either[E, A]` либо именованный alias. Проверь, что каждое заменяемое `_` действительно было placeholder. После удаления последних underscore type lambdas переключи флаг на `-Xkind-projector`.
+- Для PureConfig 0.17.7+ удали оставшиеся deprecated импорты `pureconfig.generic.derivation.default.*` после проверки, что они используются только для поддержки `derives ConfigReader`; проверь компиляцию и тесты.
+
+- При удалении underscore type lambdas замени `Either[E, _]` на `[A] =>> Either[E, A]` либо именованный alias. Проверь, что каждое заменяемое `_` действительно было placeholder. После удаления последних underscore type lambdas сохрани `-Xkind-projector:underscores`.
 - При согласованном `strictEquality` проверь сравнение доменных типов, enum, Java-типов, коллекций и тестовые утверждения. Добавляй `derives CanEqual` или узкие инстансы там, где типы действительно допустимо сравнивать. Избегай общего `CanEqual`, снимающего проверку для всех типов.
 - Если согласована унификация синтаксиса, делай её отдельным diff. `-new-syntax` и переписывание отступов меняют разные части синтаксиса. Проверь форматирование и тесты после каждого выбранного прохода.
 
