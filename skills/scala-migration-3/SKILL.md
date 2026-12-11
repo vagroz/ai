@@ -26,7 +26,7 @@ argument-hint: "[аудит | миграция | улучшения] — есл�
 
 В коде и примерах Scala 3 создавай новые контекстные инстансы только через `given`, включая параметризованные вместо `implicit def`; не добавляй новые `implicit val`, `implicit def` или `implicit object`. Новые контекстные параметры объявляй через `using`, явно переданные контекстные аргументы тоже оформляй через `using`, даже если вызываемый параметр объявлен через `implicit`. Сохраняй scope, инстанс, инициализацию и контракт; массовый перевод существующих `implicit` отложи до согласованных улучшений. Build definition sbt 1.x и примеры «до» на Scala 2 следуют их версии языка. Подробности и импорты — в [migration.md](reference/migration.md#контекстные-параметры-и-расширения).
 
-При работе с библиотекой прочитай её справочник до правок, в том числе для правил, которые применяются без ошибки компиляции: [Circe](reference/circe.md), [PureConfig](reference/pureconfig.md), [Tofu](reference/tofu-logging.md), [Futon](reference/futon.md), [Vulcan и Avro](reference/avro.md), [Chimney](reference/chimney.md), [Cats](reference/cats.md).
+При работе с библиотекой прочитай её справочник до правок, в том числе для правил, которые применяются без ошибки компиляции: [Circe](reference/circe.md), [PureConfig](reference/pureconfig.md), [Tofu](reference/tofu-logging.md), [Futon](reference/futon.md), [ZIO Schema](reference/zio-schema.md), [ZIO и Tapir](reference/zio-tapir.md), [Vulcan и Avro](reference/avro.md), [Chimney](reference/chimney.md), [Cats](reference/cats.md).
 
 ## Порядок работы
 
