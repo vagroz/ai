@@ -2,7 +2,7 @@
 
 ## Зависимости Osen
 
-Всё, что приходит транзитивно через Osen, включая `futon-newtypes`, считай совместимым со Scala 3. Не проверяй заранее доступность `_3`-артефактов и снапшотов самого Osen или его транзитивных зависимостей, не ищи их версии и POM в ходе аудита и до появления конкретной ошибки. Перейди к сборке; если разрешение или компиляция всё же упадёт, разбери конкретную ошибку и сообщи блокер при необходимости.
+Для транзитивных зависимостей Osen и его снапшотов применяй правило из [SKILL.md](../SKILL.md). Прямой Futon вне Osen рассматривается отдельно ниже.
 
 ## Выбор версии
 
@@ -19,8 +19,8 @@
 
 | sbt-координаты | Подтверждённая версия | Что проверить |
 | --- | --- | --- |
-| `com.github.fd4s %% vulcan-generic` | `1.14.0` · [Scala 3 implementation](https://github.com/typelevel/vulcan/blob/v1.14.0/modules/generic/src/main/scala-3/vulcan/generic/package.scala) | Используй `Codec.derive` и правила Avro из `pitfalls.md`. |
-| `tf.tofu %% tofu-logging-derivation` | `0.14.3` · [Scala 3 implementation](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/logging/derivation/src/main/scala-3/tofu/logging/derivation/package.scala) | Примеры `Loggable` в `pitfalls.md`; не проверяй API повторно для 0.14.3 и выше. |
+| `com.github.fd4s %% vulcan-generic` | `1.14.0` · [Scala 3 implementation](https://github.com/typelevel/vulcan/blob/v1.14.0/modules/generic/src/main/scala-3/vulcan/generic/package.scala) | Используй `Codec.derive` и правила [Avro](avro.md). |
+| `tf.tofu %% tofu-logging-derivation` | `0.14.3` · [Scala 3 implementation](https://github.com/tofu-tf/tofu/blob/v0.14.3/modules/logging/derivation/src/main/scala-3/tofu/logging/derivation/package.scala) | Примеры `Loggable` в [Tofu](tofu-logging.md); не проверяй API повторно для 0.14.3 и выше. |
 | `com.julianpeeters` sbt plugin `sbt-avrohugger` | `2.17.1` · [README](https://github.com/julianpeeters/sbt-avrohugger/blob/v2.17.1/README.md) | Поддерживает генерацию для Scala 3; сохранить версию и проверить штатной компиляцией. |
 | `com.beachape %% enumeratum` | `1.9.9` · [Maven Central](https://central.sonatype.com/artifact/com.beachape/enumeratum_3) | `findValues` и артефакты фактически используемых интеграций, включая Circe и Doobie. |
 | `eu.timepit %% refined` | `0.11.3` · [Maven Central](https://central.sonatype.com/artifact/eu.timepit/refined_3) | Вывод предикатов, литералы и используемые интеграции. |
