@@ -41,34 +41,67 @@ sbt 'core / clean' 'core / compile' 'core / Test / compile'
 
 ## Отступы и двоеточия
 
-Для проекта со Scalafmt используй его как основной инструмент. Сохрани закреплённую версию, ширину отступов, исключения и [диалекты сборки](../../scala-migration-3/reference/verification.md#форматирование). Для sbt 1.x оставь отдельные правила `sbt1` для `*.sbt` и `scala212` для Scala-файлов метапроекта. Проверь реальные пути. Применяй новые правила только к Scala 3.
+Для проекта со Scalafmt используй его как основной инструмент. Сохрани закреплённую версию, ширину отступов, исключения и [диалекты сборки](../../scala-migration-3/reference/verification.md#форматирование). Текущий пример рассчитан на Scalafmt 3.11.5. Для других поддерживаемых версий используй таблицу ниже. Не меняй версию форматтера только ради переименованных ключей.
 
-Используй такой пример [настроек](https://scalameta.org/scalafmt/docs/configuration.html#scala3-rewrites) для [Scalafmt 3.10.1](https://github.com/scalameta/scalafmt/blob/v3.10.1/scalafmt-core/shared/src/main/scala/org/scalafmt/config/RewriteScala3Settings.scala).
+Обеспечь согласование диалекта с целевым флагом Scala `-Xkind-projector:underscores`. Включи `allowUnderscoreAsTypePlaceholder`, сохрани поддержку `?` для wildcard-типов и включи все преобразования `newSyntax`. Парсер будет различать `Type.AnonymousParam` и `Type.Wildcard`, поэтому [правило переписывания](https://github.com/scalameta/scalafmt/blob/v3.11.5/scalafmt-core/shared/src/main/scala/org/scalafmt/rewrite/ConvertToNewScala3Syntax.scala) сохранит `Either[E, _]` и сможет обновить wildcard-импорты, переименования и varargs. Не включай `scala3Future`.
+
+Используй следующие [настройки](https://scalameta.org/scalafmt/docs/configuration.html#scala3-rewrites) для [Scalafmt 3.11.5](https://github.com/scalameta/scalafmt/blob/v3.11.5/scalafmt-core/shared/src/main/scala/org/scalafmt/config/RewriteScala3Settings.scala).
 
 ```hocon
 runner.dialect = scala3
+runner.dialectOverride.allowUnderscoreAsTypePlaceholder = true
+
 rewrite.scala3 {
   convertToNewSyntax = true
   newSyntax.control = true
-  newSyntax.deprecated = false
-  removeOptionalBraces {
+  newSyntax.deprecated = true
+  endMarker.spanHas = all
+  endMarker.insert.breaks.min = 45
+  optionalBraces {
     enabled = true
-    fewerBracesMaxSpan = 1000000
+    fewerBraces.span.max = 3600
+    fewerBraces.parensToo = false
+  }
+}
+
+fileOverride {
+  "glob:**/*.sbt" {
+    runner.dialect = sbt1
+    runner.dialectOverride.allowUnderscoreAsTypePlaceholder = false
+    rewrite.scala3 = false
+  }
+  "glob:**/project/*.scala" {
+    runner.dialect = scala212
+    runner.dialectOverride.allowUnderscoreAsTypePlaceholder = false
+    rewrite.scala3 = false
   }
 }
 ```
 
-Отключение группы `deprecated` здесь защищает плейсхолдеры Kind Projector от замены на `?`. Устаревшие формы из таблицы исправь отдельно. Если проект уже различает эти формы настройками диалекта, проверь это на реальном файле перед изменением настроек. Для другой версии подставь ровно одну пару ключей из таблицы.
+Применяй настройки Scala 3 только к соответствующим исходникам. Пример `fileOverride` относится к sbt 1.x. Объедини его с существующими правилами, проверь вложенные каталоги метапроекта и другие исходники сборки. Явно отключай у них унаследованные преобразования Scala 3 и override для плейсхолдера, если такие файлы компилируются Scala 2.
 
-| Версия | Ключи внутри `rewrite.scala3` |
-| --- | --- |
-| 3.10.1–3.10.7 | `removeOptionalBraces.enabled` и `removeOptionalBraces.fewerBracesMaxSpan` |
-| 3.10.8–3.11.1 | `optionalBraces.enabled` и `optionalBraces.fewerBraces.maxSpan` |
-| 3.11.2+ | `optionalBraces.enabled` и `optionalBraces.fewerBraces.span.max` |
+Для других поддерживаемых версий используй соответствующие имена ключей внутри `rewrite.scala3`. Остальные настройки, включая диалект для Kind Projector и `fileOverride`, сохраняй.
 
-Положительный максимум включает преобразование последней группы с одним аргументом в фигурных скобках. Большое число в примере позволяет обрабатывать длинные блоки. Не включай `parensToo`. Проверь ограничения `insert` и `remove`, обратные преобразования, настройки `end` и переопределения файлов. Начни с одного файла с классом, `for`, многострочным вызовом и конструктором типа. Затем форматируй остальные.
+| Версия | Включение | Максимальный размер блока | Преобразование круглых скобок |
+| --- | --- | --- | --- |
+| 3.10.1–3.10.7 | `removeOptionalBraces.enabled` | `removeOptionalBraces.fewerBracesMaxSpan` | `removeOptionalBraces.fewerBracesParensToo` |
+| 3.10.8–3.11.1 | `optionalBraces.enabled` | `optionalBraces.fewerBraces.maxSpan` | `optionalBraces.fewerBraces.parensToo` |
+| 3.11.2+ | `optionalBraces.enabled` | `optionalBraces.fewerBraces.span.max` | `optionalBraces.fewerBraces.parensToo` |
 
-Если форматтера нет или проектная версия не поддерживает правила, выполни [два раздельных прохода](https://docs.scala-lang.org/scala3/guides/migration/syntax-rewriting.html) по той же схеме sbt, заменив пару флагов сначала на `Seq("-new-syntax", "-rewrite")`, затем на `Seq("-indent", "-rewrite")`. После каждого проверь обычную компиляцию. Не совмещай эти опции в одном проходе. Оставшиеся вызовы с блоком преобразуй вручную.
+Автоматически добавляй `end` для конструкций длиннее 45 строк без необязательных фигурных скобок. `endMarker.insert.breaks.min = 45` означает не меньше 45 переносов строк (46 строк и более). `spanHas = all` считает конструкцию целиком. Сохраняй уже существующие `end`, в том числе в коротких конструкциях. Не включай удаление маркеров и не добавляй фигурные скобки ради длины. Учитывай [ограничения вставки Scalafmt](https://scalameta.org/scalafmt/docs/configuration.html#rewritescala3endmarkerinsertremove). Для старых версий используй эквивалентные параметры внутри `rewrite.scala3`.
+
+| Версия | Порог вставки end | Область подсчёта |
+| --- | --- | --- |
+| 3.10.1–3.10.2 | `insertEndMarkerMinLines = 46` | `countEndMarkerLines = all` |
+| 3.10.3–3.10.7 | `endMarker.insertMinSpan = 46` | `endMarker.spanHas = all`, `endMarker.spanIs = lines` |
+| 3.10.8–3.11.1 | `endMarker.insert.minBreaks = 45` | `endMarker.spanHas = all` |
+| 3.11.2+ | `endMarker.insert.breaks.min = 45` | `endMarker.spanHas = all` |
+
+Положительный максимум включает преобразование последней группы с одним аргументом в фигурных скобках. Ограничь суммарную длину видимых токенов внутри аргумента значением 3600 для всех версий форматтера. Пробелы между токенами, отступы и переносы строк в этот размер не входят. Порог соответствует ориентиру 120 × 30 символов и не задаёт точное число строк. Для аргументов длиннее этого порога сохраняй фигурные скобки, когда они уже есть. Для `parensToo` используй `false`. Проверь прежние правила `insert`, `remove` и пресеты. Убери противоречащие цели ограничения для Scala 3, которые вставляют скобки обратно или мешают их удалению. Сохрани остальные настройки форматирования и исключения.
+
+Перед массовым форматированием проверь небольшую выборку исходников с компиляторным флагом `-Xkind-projector:underscores` и фактической версией Scalafmt. В неё включи конструктор типа `Either[E, _]`, wildcard-тип `List[?]`, объявление `F[_]` и выражения со старыми импортами и varargs. Проверь, что первые три формы сохранены, `import p._` заменён на `import p.*`, переименование использует `as`, а `f(xs: _*)` переписано в `f(xs*)`. В той же выборке проверь класс, `for` и вызов с аргументом-блоком. Проверь границу 45/46 строк после форматирования на двух методах с многострочным телом без `end`, где Scalafmt допускает вставку. Не требуй `end` в синтаксических позициях, в которых его вставка невозможна. Убедись, что файлы метапроекта не получили синтаксис Scala 3. Проверь diff и обычную компиляцию. При несовместимости конкретной версии форматтера уточни его диалект или правила для проблемной формы. Временное отключение `newSyntax.deprecated` допустимо только для диагностики. Оставляй его выключенным постоянно лишь при доказанной необходимости, с ручным переносом оставшегося синтаксиса и объяснением в отчёте.
+
+Если форматтера нет или проектная версия не поддерживает правила, выполни [два раздельных прохода](https://docs.scala-lang.org/scala3/guides/migration/syntax-rewriting.html) по той же схеме sbt, заменив пару флагов сначала на `Seq("-new-syntax", "-rewrite")`, затем на `Seq("-indent", "-rewrite")`. После каждого проверь обычную компиляцию. Не совмещай эти опции в одном проходе. Оставшиеся вызовы с блоком преобразуй вручную. При отсутствии поддержки автоматической вставки `end` расставь маркеры вручную в подходящих конструкциях длиннее 45 строк.
 
 ```scala
 object Buckets:
