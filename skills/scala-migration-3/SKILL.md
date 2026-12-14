@@ -24,7 +24,7 @@ argument-hint: "[аудит | миграция] — по умолчанию ау
 
 ## Ограничения
 
-- При подтверждённом блокере сразу остановись. Покажи причину, места, необходимые предварительные действия и пропущенные проверки. Не устраняй блокер самостоятельно и не запускай другие скиллы. После устранения нужен повторный аудит исходного проекта.
+- При подтверждённом блокере сразу остановись. В тестах запрещены `zio-mock` (включая ручные моки) и самописные фреймворки мокирования. Остальные тестовые фреймворки допустимы при соблюдении других условий аудита. Критерии и подготовительные действия описаны в [аудите](reference/audit.md#обязательные-условия). Покажи причину, места, необходимые предварительные действия и пропущенные проверки. Не устраняй блокер самостоятельно и не запускай другие скиллы. После устранения нужен повторный аудит исходного проекта.
 - Аудит сохраняет исходные флаги. При миграции отключи `-Werror` и не возвращай его. Не применяй `-rewrite`, режимы `-source:…-migration` и массовые преобразования. Лишний `_` при eta-expansion убирай точечно на [этапе тестов](reference/migration.md#этап-б-тесты). В обоих режимах запускай тесты без coverage.
 - Для версий из [таблицы](reference/dependency-versions.md) и выше, снапшотов Osen и его транзитивных зависимостей (включая Futon) пропускай предварительный поиск артефактов и API. Сохраняй версии, кроме обязательного [обновления PureConfig до 0.17.12 или выше](reference/pureconfig.md#минимальная-версия) и исправления конкретных несовместимостей. Исследуй документацию и исходники только при ошибке, неподходящей версии или отсутствующем примере.
 - При ошибке открой [диагностику](reference/diagnostics.md) и нужную строку [типовых проблем](reference/pitfalls.md). Лимит попыток относится к одной первопричине и сохраняется при продолжении.
@@ -35,7 +35,7 @@ argument-hint: "[аудит | миграция] — по умолчанию ау
 
 Перед изменениями в конкретной библиотеке читай только её справочник. Учитывай и случаи, когда код компилируется, но меняет поведение.
 
-[Circe](reference/circe.md), [PureConfig](reference/pureconfig.md), [Tofu](reference/tofu-logging.md), [Futon](reference/futon.md), [ZIO Schema](reference/zio-schema.md), [ZIO и Tapir](reference/zio-tapir.md), [Vulcan и Avro](reference/avro.md), [Quicklens](reference/quicklens.md), [Chimney](reference/chimney.md), [Cats](reference/cats.md).
+[Circe](reference/circe.md), [PureConfig](reference/pureconfig.md), [Tofu](reference/tofu-logging.md), [Futon](reference/futon.md), [ZIO Schema](reference/zio-schema.md), [ZIO Test](reference/zio-test.md), [ZIO и Tapir](reference/zio-tapir.md), [Vulcan и Avro](reference/avro.md), [Quicklens](reference/quicklens.md), [Chimney](reference/chimney.md), [Cats](reference/cats.md).
 
 ## Продолжение работы
 
