@@ -18,6 +18,10 @@ argument-hint: "[аудит | миграция] — по умолчанию ау
 
 Для улучшений уже перенесённого проекта укажи [scala3-prettify](../scala3-prettify/SKILL.md). Не запускай его автоматически.
 
+## Порядок миграции
+
+Сначала перенеси production-код по графу зависимостей. После успешной компиляции каждого изменённого модуля сразу сделай отдельный локальный коммит. Не правь тесты и не запускай их компиляцию на Scala 3, пока production-код всех целевых модулей не собран и все его изменения не закоммичены. Следуй [порядку работы с модулями](reference/migration.md#этап-а-production). Исходный аудит на Scala 2 по-прежнему включает тесты.
+
 ## Ограничения
 
 - При подтверждённом блокере сразу остановись. Покажи причину, места, необходимые предварительные действия и пропущенные проверки. Не устраняй блокер самостоятельно и не запускай другие скиллы. После устранения нужен повторный аудит исходного проекта.
@@ -41,8 +45,8 @@ argument-hint: "[аудит | миграция] — по умолчанию ау
 audit: READY_FOR_MIGRATION
 baseline: "<исходный SHA, исходные локальные изменения, ссылка на результаты тестов>"
 target: "<выбранный патч>"
-phase: compile
-modules: {core: "Compile OK, Test pending", app: "Compile failed"}
+phase: production
+modules: {core: "Compile OK, commit <SHA>, Test pending", app: "Compile failed"}
 changed: [build.sbt]
 last_check: "app / compile — missing ConfigReader"
 error: {cause: "ConfigReader[AppConfig]", attempts: 2}
