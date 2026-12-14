@@ -8,21 +8,46 @@
 2. Если PureConfig приходит только транзитивно, в том числе через Osen, проверь разрешённую версию после переключения на Scala 3. При необходимости подними её штатным для проекта способом управления зависимостями. Не добавляй неиспользуемые модули.
 3. После `reload` проверь `Compile / dependencyClasspath` затронутых модулей. Проверки `Test / dependencyClasspath` и отдельных тестовых конфигураций CI выполняй только на этапе тестов. При конфликте проверь `dependencyTree`. Если совместимую версию не ниже минимума разрешить не удалось, сообщи о блокере. В отчёте укажи исходную и итоговую версии.
 
+## Место деривации
+
+В Scala 2 найди точки загрузки (`load`, `loadOrThrow`, `loadComplex`, обёртки проекта). Для каждой проследи, где выводился `ConfigReader[T]` для самой секции и вложенных типов, включая элементы коллекций и `Option`. Проверь импорты, унаследованные инстансы, ручные ридеры и hints. В смешанном проекте выбирай правило для каждого типа по его исходной деривации.
+
+- **Централизованный вывод.** Если в одном месте через `pureconfig.generic.auto._` или `pureconfig.generic.auto.*` выводились все ридеры, в этом же месте явно объяви `given ConfigReader[T] = ConfigReader.derived` для **каждой** автоматически выводившейся модели, включая вложенные. Сохрани доступ к прежним кастомным инстансам. Для этих типов **не используй `derives ConfigReader`**, даже если компиляция и тесты проходят. При продолжении переноса убери ошибочно добавленный `derives ConfigReader`, сохрани остальные тайпклассы.
+- **Локальный вывод.** Если до миграции инстанс выводился в объекте-компаньоне или рядом с case class, допустим `derives ConfigReader`, когда в компаньоне видны те же инстансы и сохраняется публичный API. Иначе оставь явный `given` в прежней области видимости.
+- **Готовые ридеры.** Сохрани ручные и публичные инстансы. Не дублируй готовые совместимые ридеры библиотек. Для типов с настроенными hints выбери реализацию по таблице ниже в той же области видимости.
+
+Пример замены централизованного `generic.auto.*`, когда `PureConfigInstances` предоставляет `javaDurationReader` для `java.time.Duration`.
+
+```scala
+import pureconfig.ConfigReader
+
+final case class PoolConfig(timeout: java.time.Duration)
+final case class RedisConfig(pool: PoolConfig)
+
+object AppConfig extends PureConfigInstances {
+  given ConfigReader[PoolConfig]  = ConfigReader.derived
+  given ConfigReader[RedisConfig] = ConfigReader.derived
+
+  // Здесь же загружается секция RedisConfig.
+}
+```
+
+При `derives ConfigReader` компилятор создаёт инстанс в компаньоне модели. Если там недоступен `javaDurationReader`, для `PoolConfig` компилятор может выбрать стандартный ридер. Загрузка `RedisConfig` внутри `AppConfig` использует уже готовый ридер `PoolConfig`. Импорт в месте загрузки этот выбор не исправит.
+
+После переноса убери старый импорт `generic.auto`. Не заменяй его на `pureconfig.generic.derivation.default.*` и не подмешивай `ConfigReaderDerivation`.
+
 ## Выбор ConfigReader для Scala 3
 
-Сначала проверь фактическую версию и прежний контракт каждого типа, включая вложенные поля. Сохрани ручные и публичные reader. Приоритет правил сверху вниз.
+Примени таблицу после выбора места деривации. Правила перечислены по убыванию приоритета.
 
 | Условие | Действие |
 | --- | --- |
-| Есть настроенный `ProductHint` или `CoproductHint`, в том числе отключение defaults | Используй совместимый reader либо `pureconfig.generic.semiauto.deriveReader` из `pureconfig-generic-scala3`. Core игнорирует hints. |
-| Нужны значения конструктора по умолчанию, PureConfig ≥ 0.17.12 | Используй `derives ConfigReader` или `ConfigReader.derived[T]` из core. |
-| Обычный case class без defaults и hints | Достаточно core. Не добавляй generic-модуль. |
+| Есть настроенный `ProductHint` или `CoproductHint`, в том числе отключение defaults | Используй совместимый ридер либо `pureconfig.generic.semiauto.deriveReader` из `pureconfig-generic-scala3`. Core игнорирует hints. |
+| Обычный case class, в том числе с defaults на PureConfig ≥ 0.17.12 | Достаточно core. Используй `ConfigReader.derived` или, только при локальном выводе, `derives ConfigReader`. Не добавляй generic-модуль. |
 
 В [0.17.12](https://github.com/pureconfig/pureconfig/blob/v0.17.12/core/src/main/scala-3/pureconfig/generic/derivation/ProductConfigReaderDerivation.scala) core подставляет defaults при отсутствии ключа. Для других версий подтверди поведение тестом. Если core уже доступен транзитивно, не добавляй прямую зависимость без необходимости.
 
-При ошибке импорта `pureconfig.generic.auto.*` (включая Scala 2 вариант с `_`) удали импорт и повтори компиляцию затронутой конфигурации. Не заменяй его на `pureconfig.generic.derivation.default.*` и не подмешивай `ConfigReaderDerivation`. Если компиляция прошла, не добавляй reader. Только при подтверждённой нехватке `ConfigReader[T]` сначала найди существующий инстанс и проверь его видимость, затем при необходимости примени таблицу выше.
-
-Пример для обычного case class:
+Пример для случая, когда ридер выводился в компаньоне без настроенных hints.
 
 ```scala
 import pureconfig.*
@@ -34,7 +59,9 @@ assert(ConfigSource.string("host = localhost").load[MyConfig] == Right(MyConfig(
 
 В PureConfig 0.17.7+ встроенная деривация `ConfigReader` доступна без `pureconfig.generic.derivation.default.*`: это относится и к `derives ConfigReader`, и к явному вызову `ConfigReader.derived[T]`. Импорт `default` помечен deprecated. Не добавляй этот импорт в новом коде. Если он уже присутствует, его удаление оставь для `scala3-prettify`.
 
-Для простых вложенных case class сначала попробуй reader только корневого типа: деривация может вывести отсутствующие вложенные reader сама. Не добавляй `derives ConfigReader` каждому вложенному классу заранее. Отдельный инстанс нужен, если его используют напрямую, требует компилятор или без него меняется поведение. Сохраняй существующие публичные и настроенные reader и проверяй чтение вложенных конфигов и defaults. Проверь через корневой reader отсутствие ключа, явное переопределение и неверный тип. Для `Option` с дефолтом `Some(...)` проверь также явный `null` по исходному контракту. Если вложенный тип требует отдельного reader, сделай его видимым до деривации корня.
+На этапе тестов проверь чтение через исходную точку загрузки приложения. Для переопределённого ридера подбери значение вложенного поля, на котором кастомный и стандартный ридеры ведут себя по-разному. Сравни результат с поведением Scala 2. Если такого покрытия нет, добавь регрессионный тест. Отдельная проверка `summon[ConfigReader[T]]` в месте загрузки не подтверждает выбор ридера внутри модели.
+
+Проверь через корневой ридер отсутствие ключа, явное переопределение и неверный тип. Для `Option` с дефолтом `Some(...)` проверь также явный `null` по исходному контракту.
 
 Для case class из Osen, если отсутствует `ConfigReader`, сначала найди готовые PureConfig-инстансы в соответствующем модуле Osen и подключи их: подмешай trait с инстансами или импортируй их из объекта. В Scala 3 `import instances.*` импортирует обычные члены и `implicit` старого синтаксиса, но для объявленных через `given` инстансов используй `import instances.given` (либо `import instances.{given, *}`); импорт package сам по себе не подключает члены вложенных объектов и трейтов. Например, `PureconfigDatabaseInstances` и `PureconfigTelemetryInstances` можно подмешать в общий trait инстансов. Не создавай дубликаты существующих reader.
 
@@ -48,9 +75,9 @@ given ConfigReader[ThermostatConfig] = ConfigReader.derived
 
 При деривации учитывай необходимые инстансы полей, исходное поведение и ограничения hints ниже. Если готового решения нет, следуй общему лимиту диагностики.
 
-Сохраняй исходные ручные `ConfigReader` и инстансы внешних типов; при отсутствии reader сначала найди существующий инстанс и предоставь его в нужном scope. Не создавай дубликаты. Встроенная деривация из `pureconfig-core` игнорирует `ProductHint` и `CoproductHint`, включая `FieldCoproductHint`. Успешная компиляция sealed-иерархии или тест с тегом по умолчанию не доказывают, что кастомный hint применён.
+Встроенная деривация из `pureconfig-core` игнорирует `ProductHint` и `CoproductHint`, включая `FieldCoproductHint`. Успешная компиляция sealed-иерархии или тест с тегом по умолчанию не доказывают, что кастомный hint применён.
 
-Для настроенных hints используй существующий совместимый reader или hints-aware `pureconfig.generic.semiauto.deriveReader` из `pureconfig-generic-scala3`. На PureConfig 0.17.12 работает следующий вариант без отдельных `derives` для подтипов:
+Для настроенных hints используй существующий совместимый reader или hints-aware `pureconfig.generic.semiauto.deriveReader` из `pureconfig-generic-scala3`. Пример для локального вывода в компаньоне на PureConfig 0.17.12. При централизованном выводе оставь hint и `given ConfigReader[RolesCacheConfig] = deriveReader` в исходном месте деривации.
 
 ```scala
 import pureconfig.ConfigReader
