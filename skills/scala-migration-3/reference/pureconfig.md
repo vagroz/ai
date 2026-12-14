@@ -20,7 +20,9 @@
 
 В [0.17.12](https://github.com/pureconfig/pureconfig/blob/v0.17.12/core/src/main/scala-3/pureconfig/generic/derivation/ProductConfigReaderDerivation.scala) core подставляет defaults при отсутствии ключа. Для других версий подтверди поведение тестом. Если core уже доступен транзитивно, не добавляй прямую зависимость без необходимости.
 
-Вместо недоступного `pureconfig.generic.auto.*` для нужных конфигов используй:
+При ошибке импорта `pureconfig.generic.auto.*` (включая Scala 2 вариант с `_`) удали импорт и повтори компиляцию затронутой конфигурации. Не заменяй его на `pureconfig.generic.derivation.default.*` и не подмешивай `ConfigReaderDerivation`. Если компиляция прошла, не добавляй reader. Только при подтверждённой нехватке `ConfigReader[T]` сначала найди существующий инстанс и проверь его видимость, затем при необходимости примени таблицу выше.
+
+Пример для обычного case class:
 
 ```scala
 import pureconfig.*
