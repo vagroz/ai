@@ -35,7 +35,7 @@ argument-hint: "[аудит | миграция] — по умолчанию ау
 
 Перед изменениями в конкретной библиотеке читай только её справочник. Учитывай и случаи, когда код компилируется, но меняет поведение.
 
-[Circe](reference/circe.md), [PureConfig](reference/pureconfig.md), [Tofu](reference/tofu-logging.md), [Futon](reference/futon.md), [ZIO Schema](reference/zio-schema.md), [ZIO и Tapir](reference/zio-tapir.md), [Vulcan и Avro](reference/avro.md), [Quicklens](reference/quicklens.md), [Chimney](reference/chimney.md), [Cats](reference/cats.md).
+[Circe](reference/circe.md), [PureConfig](reference/pureconfig.md), [Tofu](reference/tofu-logging.md), [Futon](reference/futon.md), [ZIO Schema](reference/zio-schema.md), [ZIO Test](reference/zio-test.md), [ZIO и Tapir](reference/zio-tapir.md), [Vulcan и Avro](reference/avro.md), [Quicklens](reference/quicklens.md), [Chimney](reference/chimney.md), [Cats](reference/cats.md).
 
 ## Продолжение работы
 
