@@ -15,11 +15,35 @@
 | `implicit object Foo extends TC[A]` | `given Foo: TC[A]:` с телом, если достаточно типа `TC[A]`. Для публичного singleton с дополнительными методами сохрани обычный `object Foo` и предоставь именованный `given fooInstance: Foo.type = Foo`. |
 | `def f(x: X)(implicit ctx: C)` и `f(x)(ctx)` | `def f(x: X)(using ctx: C)` и `f(x)(using ctx)`. Для выводимых аргументов оставь `f(x)`. Проверь конструкторы, `override` и перегрузки. |
 | `implicitly[TC[A]]` | Для явно используемого context bound обратись к имени из `as`, в остальных случаях используй `summon[TC[A]]`. Проверь зависимые типы и вывод типов. |
-| `implicit ctx => body` в обычном callback | Сохрани тип `C => R`. В теле обычной лямбды введи локальный `given current: C = ctx`, если он необходим. `C ?=> R` меняет контракт. |
+| `implicit ctx => body` в callback | [Проверь API библиотеки](#callback). Используй эквивалентный метод с `C ?=> R`. Если его нет, сохрани `C => R` и используй `case given C =>`. |
 
 Безусловный [given](https://docs.scala-lang.org/scala3/reference/contextual/givens.html) обычно вычисляется при первом обращении. Для прежней eager-инициализации оставь обычный `val` на исходном месте и делегируй ему `given`. Для пересоздания используй [by-name given](https://docs.scala-lang.org/scala3/reference/contextual/more-givens.html#by-name-givens). Если прежний `implicit var` хранит изменяемое состояние, сохрани хранилище и предоставь текущее значение без кэша. Проверь явные обращения, стабильность пути и порядок эффектов.
 
 На одном и том же компиляторе 3.9 замена двух старых `implicit` на `given` может поменять выбранный тип. При конкуренции общего и частного инстансов проверь реальное поведение до и после. При необходимости сузь импорт или передай прежний инстанс через `using`. Не меняй глобально приоритеты.
+
+## Callback
+
+Для каждого `implicit ctx => body` в основном коде и тестах действуй в таком порядке.
+
+1. Проверь, есть ли в подключённой версии библиотеки эквивалентный метод или перегрузка с [контекстной функцией](https://docs.scala-lang.org/scala3/reference/contextual/context-functions.html) `C ?=> R`. Если есть, используй этот API. Передай тело напрямую. Если в теле нужен сам `ctx` по имени, напиши `ctx ?=> body`.
+
+   Например, в [ZIO 2](https://zio.dev/guides/migrate/zio-2.x-migration-guide/) вместо `Unsafe.unsafe { implicit unsafe => runtime.unsafe.run(effect) }` вызови `Unsafe.unsafely`.
+
+   ```scala
+   Unsafe.unsafely:
+     runtime.unsafe.run(effect)
+   ```
+
+2. Если такого API нет, сохрани обычную функцию `C => R` и свяжи контекст через [образец `given`](https://docs.scala-lang.org/scala3/reference/contextual/more-givens.html#pattern-bound-given-instances). Если `asComplex` принимает `Source => R`, вызов выглядит так.
+
+   ```scala
+   src.asComplex:
+     case given Source => process()
+   ```
+
+   Если тело обращается к параметру по имени, используй `case source @ given Source =>`. Бери точный тип параметра из сигнатуры callback. Проверь, что образец покрывает все допустимые значения и не требует непроверяемого приведения.
+
+Не оставляй `implicit ctx =>` и не вводи локальный `given current: C = ctx` для такой замены. Проверь компиляцию вызова, тип результата и выбор контекстного аргумента.
 
 ## Context bounds
 
