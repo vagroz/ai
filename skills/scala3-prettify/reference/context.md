@@ -15,7 +15,7 @@
 | `implicit object Foo extends TC[A]` | `given Foo: TC[A]:` с телом, если достаточно типа `TC[A]`. Для публичного singleton с дополнительными методами сохрани обычный `object Foo` и предоставь именованный `given fooInstance: Foo.type = Foo`. |
 | `def f(x: X)(implicit ctx: C)` и `f(x)(ctx)` | `def f(x: X)(using ctx: C)` и `f(x)(using ctx)`. Для выводимых аргументов оставь `f(x)`. Проверь конструкторы, `override` и перегрузки. |
 | `implicitly[TC[A]]` | Для явно используемого context bound обратись к имени из `as`, в остальных случаях используй `summon[TC[A]]`. Проверь зависимые типы и вывод типов. |
-| `implicit ctx => body` в callback | [Проверь API библиотеки](#callback). Используй эквивалентный метод с `C ?=> R`. Если его нет, сохрани `C => R` и используй `case given C =>`. |
+| `implicit ctx => body` в callback | [Проверь API библиотеки](#callback). Сначала исключи лишнюю обёртку `Unsafe`. Если контекст всё ещё нужен, используй эквивалентный метод с `C ?=> R`. Если его нет, сохрани `C => R` и используй `case given C =>`. |
 
 Безусловный [given](https://docs.scala-lang.org/scala3/reference/contextual/givens.html) обычно вычисляется при первом обращении. Для прежней eager-инициализации оставь обычный `val` на исходном месте и делегируй ему `given`. Для пересоздания используй [by-name given](https://docs.scala-lang.org/scala3/reference/contextual/more-givens.html#by-name-givens). Если прежний `implicit var` хранит изменяемое состояние, сохрани хранилище и предоставь текущее значение без кэша. Проверь явные обращения, стабильность пути и порядок эффектов.
 
@@ -33,9 +33,21 @@
 
 ## Callback
 
-Для каждого `implicit ctx => body` в основном коде и тестах действуй в таком порядке.
+В основном коде и тестах для `implicit ctx => body` и обёрток `Unsafe` действуй в таком порядке.
 
-1. Проверь, есть ли в подключённой версии библиотеки эквивалентный метод или перегрузка с [контекстной функцией](https://docs.scala-lang.org/scala3/reference/contextual/context-functions.html) `C ?=> R`. Если есть, используй этот API. Передай тело напрямую. Если в теле нужен сам `ctx` по имени, напиши `ctx ?=> body`.
+1. Для `Unsafe.unsafe` и уже переписанных `Unsafe.unsafely` сначала проверь, где именно требуется `Unsafe`. Если все такие вызовы находятся внутри аргументов типа `Unsafe ?=> A`, убери внешнюю обёртку. Каждый аргумент уже получает свой `Unsafe`. Сохрани границы отложенного вычисления и регистрацию финализатора.
+
+   Например, в ZIO 2.1.24 метод `ZIO.succeed` принимает [в Scala 2](https://github.com/zio/zio/blob/v2.1.24/core/shared/src/main/scala-2/zio/ZIOCompanionVersionSpecific.scala) параметр `=> A`, а [в Scala 3](https://github.com/zio/zio/blob/v2.1.24/core/shared/src/main/scala-3/zio/ZIOCompanionVersionSpecific.scala#L174-L175) — `Unsafe ?=> A`. Для обоих вызовов `MetricClient` достаточно написать
+
+   ```scala
+   ZIO.acquireRelease(
+     ZIO.succeed(MetricClient.addListener(listener))
+   )(_ => ZIO.succeed(MetricClient.removeListener(listener))).unit
+   ```
+
+   Аналогично проверь `ZIO.attempt`, `attemptBlocking`, `attemptBlockingIO`, `succeedBlocking` и `ignore`. Ориентируйся на сигнатуру выбранной перегрузки в подключённой версии ZIO для Scala 3. Если хотя бы одному вызову всё ещё нужен внешний `Unsafe`, перейди к следующему пункту.
+
+2. Проверь, есть ли в подключённой версии библиотеки эквивалентный метод или перегрузка с [контекстной функцией](https://docs.scala-lang.org/scala3/reference/contextual/context-functions.html) `C ?=> R`. Если есть, используй этот API. Передай тело напрямую. Если в теле нужен сам `ctx` по имени, напиши `ctx ?=> body`.
 
    Например, в [ZIO 2](https://zio.dev/guides/migrate/zio-2.x-migration-guide/) вместо `Unsafe.unsafe { implicit unsafe => runtime.unsafe.run(effect) }` вызови `Unsafe.unsafely`.
 
@@ -44,7 +56,7 @@
      runtime.unsafe.run(effect)
    ```
 
-2. Если такого API нет, сохрани обычную функцию `C => R` и свяжи контекст через [образец `given`](https://docs.scala-lang.org/scala3/reference/contextual/more-givens.html#pattern-bound-given-instances). Если `asComplex` принимает `Source => R`, вызов выглядит так.
+3. Если такого API нет, сохрани обычную функцию `C => R` и свяжи контекст через [образец `given`](https://docs.scala-lang.org/scala3/reference/contextual/more-givens.html#pattern-bound-given-instances). Если `asComplex` принимает `Source => R`, вызов выглядит так.
 
    ```scala
    src.asComplex:
